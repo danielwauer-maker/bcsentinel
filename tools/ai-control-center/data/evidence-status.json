@@ -14,8 +14,8 @@
   "full_category_01": {
     "status": "blocked",
     "base_commit": "8c91473dbbdad9bace5594795a250c0cd03e8a54",
-    "detail": "Static analysis identified immutable BC-native archives but legacy report endpoints rebuild live projections without proving whether a historical report was previously issued. Mapping implementation and regression tests remain open. No runtime acceptance or deployment.",
-    "reference": "docs/audits/FULL_CATEGORY_01_BLOCKER.md"
+    "detail": "A separate, non-issued category preview uses the pinned 199-check catalog. 78 focused tests passed across two isolated temporary SQLite test runs, including synthetic 95-finding impact, existing scope, Free/Full access and immutable archive tests. An initial in-memory SQLite attempt produced 5 setup errors due to separate connections; the temporary file rerun passed. Legacy report endpoints and archives are unchanged. Authorized immutable report revision storage and integrated revision/access tests remain open. No runtime acceptance or deployment.",
+    "reference": "docs/audits/FULL_CATEGORY_01_MAPPING.md"
   },
   "work_items": [
     {
