@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_builder": {
     "status": "blocked",
-    "detail": "The isolated mapping and its tests were copied from f68c03c; 29 mapping and six integrity unit tests passed. No revision report builder or v6 integration is implemented. Historical finding provenance remains unverified; existing report and v6 builders independently resolve latest scope. No API or runtime acceptance."
+    "detail": "An internal v6 entry point now validates a supplied report and explicit scope without rebuilding or selecting latest; 28 focused v6, standard scope and Free tests passed on isolated SQLite. Full explicit-scope executive builder, mapping integration, report/scope provenance binding, persistence integration and PostgreSQL regression remain open. No API or runtime acceptance."
   },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",

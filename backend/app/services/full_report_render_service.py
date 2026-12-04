@@ -65,6 +65,37 @@ def build_full_render_vm(db: Session, tenant: Tenant, scan: Scan) -> dict:
         _deny("verified EUR financial report currency unavailable")
 
     report: ExecutiveReport = build_executive_report(db, tenant, scan.scan_id)
+    return _render_full_vm_from_report(db, tenant, scan, scope, report)
+
+
+def build_full_render_vm_from_report(
+    db: Session, tenant: Tenant, scan: Scan,
+    scope: AssessmentScopeSnapshot, report: ExecutiveReport,
+) -> dict:
+    """Validate an already-built report against its explicitly supplied scope.
+
+    Internal use only: this validates bindings and v6 consistency, not source
+    provenance or customer authorization.
+    """
+    if (scope is None or scope.tenant_id != tenant.tenant_id
+            or scope.scan_id != scan.scan_id or scan.tenant_id != tenant.tenant_id
+            or scope.state != "confirmed" or scope.confirmed_at_utc is None
+            or scope.included_modules_count < 1):
+        _deny("confirmed scope snapshot binding mismatch")
+    if report.scan_id != scan.scan_id:
+        _deny("report scan mismatch")
+    from app.services.scan_company_service import canonical_company_id
+    try:
+        if canonical_company_id(scan.bc_company_id) != canonical_company_id(tenant.bc_company_id):
+            _deny("company binding mismatch")
+    except (ValueError, TypeError):
+        _deny("company binding unavailable")
+    if str(scan.lcy_code or "").upper() != "EUR":
+        _deny("verified EUR financial report currency unavailable")
+    return _render_full_vm_from_report(db, tenant, scan, scope, report)
+
+
+def _render_full_vm_from_report(db, tenant, scan, scope, report):
     if report.validation_baseline_eligible is not True:
         _deny("scan is not a Full Assessment baseline")
     if report.validation_baseline_scan_id != scan.scan_id:
