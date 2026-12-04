@@ -11,6 +11,12 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "full_category_01": {
+    "status": "blocked",
+    "base_commit": "8c91473dbbdad9bace5594795a250c0cd03e8a54",
+    "detail": "Static analysis identified immutable BC-native archives but legacy report endpoints rebuild live projections without proving whether a historical report was previously issued. Mapping implementation and regression tests remain open. No runtime acceptance or deployment.",
+    "reference": "docs/audits/FULL_CATEGORY_01_BLOCKER.md"
+  },
   "work_items": [
     {
       "id": "1.01",
