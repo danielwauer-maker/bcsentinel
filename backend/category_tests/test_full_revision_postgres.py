@@ -137,7 +137,7 @@ def db():
 def data(db, request):
     now = datetime.now(timezone.utc)
     company = "11111111-2222-3333-4444-555555555555"
-    suffix = "-" + uuid4().hex[:8] if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first")) else ""
+    suffix = "-" + uuid4().hex[:8] if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first", "test_z_scope_conflict_has_controlled_real_http_response", "test_z_real_http_delete_waits_for_revision_commit")) else ""
     tenant = Tenant(tenant_id="test-rev" + suffix, environment_name="test", app_version="test", created_at_utc=now, bc_company_id=company)
     db.add(tenant)
     db.flush()
@@ -248,6 +248,90 @@ def test_unprotected_scan_delete_remains_available(db, data, monkeypatch):
     result = scans.delete_scan(data["tenant_id"], "unprotected", (data["tenant_id"], "token"))
     assert result.status_code == 200
     assert db.scalar(select(Scan.id).where(Scan.scan_id == "unprotected")) is None
+
+
+def test_scan_delete_with_confirmed_scope_without_revision(db, data, monkeypatch):
+    """The migrated schema's pre-existing scope FK currently blocks deletion."""
+    from contextlib import nullcontext
+    from fastapi import HTTPException
+    from app.routers import scans
+    monkeypatch.setattr(scans, "SessionLocal", lambda: nullcontext(db))
+    monkeypatch.setattr(scans, "load_authenticated_tenant", lambda *args: None)
+    with pytest.raises(HTTPException) as exc:
+        scans.delete_scan(data["tenant_id"], data["scan_id"], (data["tenant_id"], "token"))
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "SCAN_SCOPE_RETENTION_PROTECTED"
+
+
+def test_z_scope_conflict_has_controlled_real_http_response(db, data):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.security.token_hash import hash_api_token
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+    token = "retention-test-" + uuid4().hex
+    tenant.api_token = token
+    tenant.api_token_hash = hash_api_token(token)
+    db.flush()
+    db.connection().get_transaction().commit()
+    with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
+        response = client.delete(f'/scan/{data["tenant_id"]}/{data["scan_id"]}',
+            headers={"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token})
+    assert response.status_code == 409
+    assert response.json()["detail"] == "SCAN_SCOPE_RETENTION_PROTECTED"
+
+
+def test_z_real_http_delete_waits_for_revision_commit(db, data):
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.security.token_hash import hash_api_token
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+    token = "retention-race-" + uuid4().hex
+    tenant.api_token = token
+    tenant.api_token_hash = hash_api_token(token)
+    db.flush()
+    db.connection().get_transaction().commit()
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
+    inserted, release = threading.Event(), threading.Event()
+    writer_pids = []
+    def writer():
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '10s'"))
+            writer_pids.append(session.scalar(text("SELECT pg_backend_pid()")))
+            insert(session, data)
+            inserted.set()
+            assert release.wait(7)
+            session.commit()
+    def delete(client):
+        return client.delete(f'/scan/{data["tenant_id"]}/{data["scan_id"]}',
+            headers={"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token})
+    try:
+        with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fw = pool.submit(writer)
+                assert inserted.wait(5)
+                fd = pool.submit(delete, client)
+                try:
+                    deadline = time.monotonic() + 5
+                    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+                        while time.monotonic() < deadline:
+                            observer.execute(text("SELECT pg_stat_clear_snapshot()"))
+                            waiting = observer.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND :pid = ANY(pg_blocking_pids(pid))"), {"pid": writer_pids[0]}).scalar_one()
+                            if waiting:
+                                break
+                        else:
+                            raise AssertionError("HTTP delete did not wait for revision lock")
+                finally:
+                    release.set()
+                fw.result(timeout=12)
+                response = fd.result(timeout=12)
+        assert response.status_code == 409
+        assert response.json()["detail"] == "REPORT_REVISION_RETENTION_PROTECTED"
+        with Session(engine) as session:
+            assert session.get(FullReportRevision, data["revision_id"]) is not None
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.parametrize("sql", [

@@ -1032,7 +1032,7 @@ def reconcile_scans(
         scans = db.scalars(select(Scan).where(Scan.tenant_id == payload.tenant_id)).all()
         deleted_ids: list[str] = []
 
-        from app.services.revision_retention_service import protect_scan_deletion
+        from app.services.revision_retention_service import protect_scan_deletion, commit_scan_deletions
         protect_scan_deletion(db, payload.tenant_id,
                               [scan.scan_id for scan in scans if scan.scan_id not in keep_ids])
 
@@ -1042,7 +1042,7 @@ def reconcile_scans(
                 db.query(ScanIssueRecord).filter(ScanIssueRecord.scan_id == scan.scan_id).delete()
                 db.delete(scan)
 
-        db.commit()
+        commit_scan_deletions(db)
 
     logger.info(
         "Scan reconcile completed.",
@@ -1080,11 +1080,11 @@ def delete_scan(
         if scan is None:
             return JSONResponse(content={"status": "not_found", "scan_id": scan_id})
 
-        from app.services.revision_retention_service import protect_scan_deletion
+        from app.services.revision_retention_service import protect_scan_deletion, commit_scan_deletions
         protect_scan_deletion(db, tenant_id, [scan_id])
         db.query(ScanIssueRecord).filter(ScanIssueRecord.scan_id == scan_id).delete()
         db.delete(scan)
-        db.commit()
+        commit_scan_deletions(db)
 
     logger.info(
         "Scan deleted.",

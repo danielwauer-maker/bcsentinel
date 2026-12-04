@@ -1,12 +1,26 @@
 """Fail-closed deletion preflights for immutable report revisions."""
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.assessment_scope_models import AssessmentScopeSnapshot
 from app.models import Scan, Tenant
 from app.report_archive_models import FullReportRevision
 
 PROTECTED = "REPORT_REVISION_RETENTION_PROTECTED"
+
+
+def commit_scan_deletions(db):
+    """Translate only the known scope-parent FK; preserve all other errors."""
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        original = exc.orig
+        constraint = getattr(getattr(original, "diag", None), "constraint_name", None)
+        if getattr(original, "sqlstate", None) != "23503" or constraint != "assessment_scope_snapshots_scan_id_fkey":
+            raise
+        db.rollback()
+        raise HTTPException(status_code=409, detail="SCAN_SCOPE_RETENTION_PROTECTED") from exc
 
 
 def _deny_if_revision(db, *conditions):
