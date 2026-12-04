@@ -55,7 +55,7 @@ def _module_code(value: str | None) -> str:
     return "unsupported"
 
 
-def _enrich_staging_report(db: Session, tenant: Tenant, report: ExecutiveReport) -> ExecutiveReport:
+def _enrich_staging_report(db: Session, tenant: Tenant, report: ExecutiveReport, *, revision_pairs=None) -> ExecutiveReport:
     """Bridge legacy DEV report to evidenced Full v6 fields without demo defaults.
 
     The existing staging builder deliberately projects only top-N findings and
@@ -78,6 +78,11 @@ def _enrich_staging_report(db: Session, tenant: Tenant, report: ExecutiveReport)
         _finding(index + 1, issue, texts[issue.code])
         for index, issue in enumerate(issues)
     ]
+    if revision_pairs is not None:
+        modules = {issue.code: module for issue, module in revision_pairs}
+        labels = {"crm": "CRM", "hr": "HR", **{x: x.title() for x in ("system", "finance", "sales", "purchasing", "inventory", "manufacturing", "service", "jobs")}}
+        findings = [finding.model_copy(update={"category": labels[modules[finding.code]]})
+                    for finding in findings if finding.code in modules]
 
     # This priority algorithm is the explicit Full model already used on the
     # independent feature branch. It uses supported severity and modeled
@@ -153,8 +158,8 @@ def _enrich_staging_report(db: Session, tenant: Tenant, report: ExecutiveReport)
     })
 
 
-def _apply_confirmed_scope(db: Session, report: ExecutiveReport) -> ExecutiveReport:
-    scope = get_latest_confirmed_scope(db, report.scan_id)
+def _apply_confirmed_scope(db: Session, report: ExecutiveReport, *, explicit_scope=None, revision_modules=None) -> ExecutiveReport:
+    scope = explicit_scope if explicit_scope is not None else get_latest_confirmed_scope(db, report.scan_id)
     if scope is None:
         return report
 
@@ -172,7 +177,7 @@ def _apply_confirmed_scope(db: Session, report: ExecutiveReport) -> ExecutiveRep
         raw_by_code[issue.code] = issue.category
     findings = [
         item for item in report.all_findings
-        if item.code in raw_by_code and _module_code(raw_by_code[item.code]) in included
+        if item.code in raw_by_code and (revision_modules.get(item.code, "unsupported") if revision_modules is not None else _module_code(raw_by_code[item.code])) in included
     ]
     finding_codes = {item.code for item in findings}
     top_risks = [item for item in report.top_risks if item.code in finding_codes]
@@ -276,6 +281,10 @@ def build_executive_report(db: Session, tenant: Tenant, scan_id: str) -> Executi
     report = build_base_executive_report(db, tenant, scan_id)
     report = _enrich_staging_report(db, tenant, report)
     report = _apply_confirmed_scope(db, report)
+    return _apply_exception_snapshot(db, tenant, scan_id, report)
+
+
+def _apply_exception_snapshot(db: Session, tenant: Tenant, scan_id: str, report: ExecutiveReport) -> ExecutiveReport:
     rows = db.scalars(
         select(ScanExceptionSnapshot)
         .where(
@@ -306,3 +315,55 @@ def build_executive_report(db: Session, tenant: Tenant, scan_id: str) -> Executi
             "applied_exceptions": applied,
         }
     )
+
+
+def build_revision_executive_report(db: Session, tenant: Tenant, scan_id: str, scope_id: int) -> ExecutiveReport:
+    """Build an internal revision projection; caller must verify provenance and access."""
+    from app.services.full_revision_scope import load_revision_scope, select_revision_findings
+    from app.services.full_report_render_service import build_full_render_vm_from_report
+    from app.services.executive_report_service import (
+        _severity_distribution, score_status, _money, _number,
+        MASTER_DATA_MODULES, FINANCIAL_CATEGORIES, module_label,
+    )
+    from app.schemas.report import ReportKpi, ReportCategoryScore
+
+    scan, scope = load_revision_scope(db, tenant, scan_id, scope_id)
+    issues = db.scalars(select(ScanIssueRecord).where(ScanIssueRecord.scan_id == scan_id)).all()
+    selected = select_revision_findings(scope, issues)
+    modules = {issue.code: module for issue, module in selected}
+    base = build_base_executive_report(db, tenant, scan_id)
+    report = _enrich_staging_report(db, tenant, base, revision_pairs=selected)
+    report = _apply_confirmed_scope(db, report, explicit_scope=scope, revision_modules=modules)
+    findings = report.all_findings
+    language = report.language
+    labels = {"crm": "CRM", "hr": "HR", **{x: x.title() for x in ("system", "finance", "sales", "purchasing", "inventory", "manufacturing", "service", "jobs")}}
+    module_rows = {row.module_code: row for row in scope.modules if row.included_in_score}
+    scores = []
+    for code, row in module_rows.items():
+        name = labels[code]
+        group = [finding for finding in findings if finding.category == name]
+        scores.append(ReportCategoryScore(name=module_label(name, language), score=row.module_score,
+            status=score_status(row.module_score, language), issue_count=len(group),
+            affected_count=sum(f.affected_count for f in group)))
+    master_labels = {module_label(name, language) for name in MASTER_DATA_MODULES}
+    german = language == "de"
+    report = report.model_copy(update={
+        "score_status": score_status(scope.score_value, language),
+        "top_risks": findings[:10],
+        "quick_wins": [f for f in findings if f.severity in {"low", "medium"} and f.affected_count > 0][:5],
+        "critical_findings": [f for f in findings if f.severity in {"critical", "high"}][:10],
+        "financial_risks": [f for f in findings if f.category in FINANCIAL_CATEGORIES][:8],
+        "data_quality": scores,
+        "business_area_impact": [area.model_copy(update={"score": module_rows[_module_code(area.name)].module_score}) for area in report.business_area_impact],
+        "master_data_quality": [row for row in scores if row.name in master_labels],
+        "severity_distribution": _severity_distribution(findings, language),
+        "kpis": [
+            ReportKpi(label="Data Health Score", value=f"{scope.score_value}/100", note=score_status(scope.score_value, language)),
+            ReportKpi(label="Geschaetzter Business Impact" if german else "Estimated Business Impact", value=_money(report.estimated_loss_eur, language), note="Jahreswert" if german else "Annualized estimate"),
+            ReportKpi(label="Potenzielle Einsparung" if german else "Potential Saving", value=_money(report.potential_saving_eur, language), note="Realisierbares Verbesserungspotenzial" if german else "Recoverable improvement potential"),
+            ReportKpi(label="Prüftreffer" if german else "Check occurrences", value=_number(report.affected_records, language), note=f"Across {report.issues_count} findings"),
+        ],
+    })
+    report = _apply_exception_snapshot(db, tenant, scan_id, report)
+    build_full_render_vm_from_report(db, tenant, scan, scope, report)
+    return report

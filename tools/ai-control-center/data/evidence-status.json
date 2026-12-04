@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_builder": {
     "status": "blocked",
-    "detail": "Explicit scope lookup now tested with two confirmed versions in isolated SQLite; 28 scope, existing v6 and Free regression tests passed. No explicit-scope ExecutiveReport builder or complete Executive/v6 aggregation has been implemented. Provenance, persistence integration and runtime acceptance remain open."
+    "detail": "Internal explicit-scope ExecutiveReport builder added; 30 focused SQLite tests passed including a three-finding ITEM/VENDOR/LEDGER v6 projection and inventory exclusion, two scope versions, legacy and Free regression. Complete 95-finding and PostgreSQL integration, independent audit of remaining report fields, provenance and persistence integration remain open; no customer runtime acceptance."
   },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",
