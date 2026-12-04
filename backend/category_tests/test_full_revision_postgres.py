@@ -12,6 +12,7 @@ from sqlalchemy.engine import make_url
 from app.models import Scan, Tenant
 from app.assessment_scope_models import AssessmentScopeSnapshot
 from app.report_archive_models import FullReportRevision
+from app.services.full_revision_persistence import create_revision, read_revision, RevisionConflict
 
 
 @pytest.fixture
@@ -87,3 +88,38 @@ def test_immutable_and_retention_guards(db, data, sql):
     insert(db, data)
     with pytest.raises(DBAPIError), db.begin_nested():
         db.execute(text(sql), {"scope": data["scope_snapshot_id"]})
+
+
+def test_existing_foreign_scope_rejected(db, data):
+    db.execute(text("INSERT INTO scans (scan_id, tenant_id, scan_type, generated_at_utc, data_score, checks_count, issues_count, summary_headline, summary_rating, bc_company_id) SELECT 'other-scan', tenant_id, scan_type, generated_at_utc, data_score, checks_count, issues_count, summary_headline, summary_rating, bc_company_id FROM scans WHERE scan_id='test-scan'"))
+    other = db.execute(text("INSERT INTO assessment_scope_snapshots (scan_id, tenant_id, version, state, source, score_type, score_value, supported_modules_count, included_modules_count, unknown_modules_count, unsupported_extensions_json, created_at_utc, confirmed_at_utc) SELECT 'other-scan', tenant_id, version, state, source, score_type, score_value, supported_modules_count, included_modules_count, unknown_modules_count, unsupported_extensions_json, created_at_utc, confirmed_at_utc FROM assessment_scope_snapshots WHERE id=:id RETURNING id"), {"id": data["scope_snapshot_id"]}).scalar_one()
+    with pytest.raises(DBAPIError, match="full revision binding mismatch"), db.begin_nested():
+        insert(db, {**data, "scope_snapshot_id": other})
+
+
+def test_service_idempotence_and_read(db, data):
+    args = {k: v for k, v in data.items() if k not in {"revision_id", "created_at_utc", "request_fingerprint", "payload_sha256", "payload_json"}}
+    row, created = create_revision(db, **args, payload={"score": 56})
+    assert created
+    repeated, created = create_revision(db, **args, payload={"score": 56})
+    assert not created and repeated.revision_id == row.revision_id
+    assert read_revision(db, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], revision_id=row.revision_id) == {"score": 56}
+    with pytest.raises(RevisionConflict):
+        create_revision(db, **args, payload={"score": 55})
+    second, created = create_revision(db, **{**args, "idempotency_key": "second"}, payload={"score": 56})
+    assert created and second.revision_id != row.revision_id
+
+
+def test_corrupt_stored_payload_fails_closed(db, data):
+    insert(db, data)
+    with pytest.raises(ValueError, match="integrity"):
+        read_revision(db, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], revision_id=data["revision_id"])
+
+
+def test_service_transaction_rollback(db, data):
+    args = {k: v for k, v in data.items() if k not in {"revision_id", "created_at_utc", "request_fingerprint", "payload_sha256", "payload_json"}}
+    nested = db.begin_nested()
+    row, _ = create_revision(db, **args, payload={"score": 56})
+    revision_id = row.revision_id
+    nested.rollback()
+    assert read_revision(db, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], revision_id=revision_id) is None
