@@ -109,6 +109,8 @@ def test_migration_backed_full_revision_95(db, data, monkeypatch):
             read_full_revision(db, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], revision_id=revision_id)
         nested.rollback()
         db.expire_all()
+    triggers = db.execute(text("SELECT tgname FROM pg_trigger WHERE tgrelid='full_report_revisions'::regclass AND tgenabled='O' AND NOT tgisinternal")).scalars().all()
+    assert {"full_revision_binding", "full_revision_immutable"} <= set(triggers)
 
 
 @pytest.fixture
@@ -248,15 +250,20 @@ def test_migration_cycle_preserves_archives_and_grants(db, data, monkeypatch):
         db.add(ReportArchive(tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], variant=variant, contract_version="test", payload_json=payload, sha256=sha256(payload.encode()).hexdigest(), created_at_utc=data["created_at_utc"]))
     db.add(ReportAccessGrant(token_hash="e"*64, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], variant="full", created_at_utc=data["created_at_utc"], expires_at_utc=data["created_at_utc"]))
     db.flush()
-    before = db.execute(text("SELECT id, tenant_id, company_id, scan_id, variant, payload_json, sha256 FROM report_archives ORDER BY variant")).all()
+    before = db.execute(text("SELECT * FROM report_archives ORDER BY variant")).all()
     grants = db.execute(text("SELECT * FROM report_access_grants ORDER BY id")).all()
     migration.upgrade()
-    assert db.execute(text("SELECT id, tenant_id, company_id, scan_id, variant, payload_json, sha256 FROM report_archives ORDER BY variant")).all() == before
+    assert db.execute(text("SELECT * FROM report_archives ORDER BY variant")).all() == before
     assert db.execute(text("SELECT * FROM report_access_grants ORDER BY id")).all() == grants
     assert db.execute(text("SELECT count(*) FROM full_report_revisions")).scalar_one() == 0
+    workflow_savepoint = db.begin_nested()
+    test_migration_backed_full_revision_95(db, data, monkeypatch)
+    assert db.execute(text("SELECT * FROM report_archives ORDER BY variant")).all() == before
+    assert db.execute(text("SELECT * FROM report_access_grants ORDER BY id")).all() == grants
+    workflow_savepoint.rollback()
     migration.downgrade()
     migration.upgrade()
-    assert db.execute(text("SELECT id, tenant_id, company_id, scan_id, variant, payload_json, sha256 FROM report_archives ORDER BY variant")).all() == before
+    assert db.execute(text("SELECT * FROM report_archives ORDER BY variant")).all() == before
 
 
 def test_parallel_requests(db, data):
@@ -294,5 +301,67 @@ def test_parallel_requests(db, data):
             else:
                 assert {x[0] for x in results} == {rows[0]}
                 assert sorted(x[1] for x in results) == [False, True]
+    finally:
+        engine.dispose()
+
+
+def test_z_full_workflow_parallel(db, data, monkeypatch):
+    from app.services import full_revision_workflow as workflow
+    # Populate the actual 95-finding workflow fixture before committing it.
+    test_migration_backed_full_revision_95(db, data, monkeypatch)
+    db.flush()
+    db.connection().get_transaction().commit()
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
+    original_builder = workflow.build_revision_executive_report
+    calls = []
+    call_lock = threading.Lock()
+    def counted(*args, **kwargs):
+        with call_lock:
+            calls.append(1)
+        return original_builder(*args, **kwargs)
+    monkeypatch.setattr(workflow, "build_revision_executive_report", counted)
+    try:
+        for scenario in ("same", "conflict", "different"):
+            barrier = threading.Barrier(2, timeout=5)
+            def worker(index):
+                with Session(engine) as session:
+                    session.execute(text("SET LOCAL statement_timeout = '10s'"))
+                    session.execute(text("SET LOCAL lock_timeout = '8s'"))
+                    tenant = session.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+                    barrier.wait()
+                    try:
+                        revision_id = workflow.create_full_revision(session, tenant=tenant,
+                            scan_id=data["scan_id"], scope_id=data["scope_snapshot_id"],
+                            catalog_version="bc-check-catalog-1.0.2.57",
+                            catalog_sha256=("b" if scenario == "conflict" and index else "a") * 64,
+                            created_by="test", idempotency_key=scenario + (str(index) if scenario == "different" else ""))
+                        session.commit()
+                        return revision_id
+                    except RevisionConflict:
+                        session.rollback()
+                        return "conflict"
+            before = len(calls)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = [f.result(timeout=15) for f in [pool.submit(worker, 0), pool.submit(worker, 1)]]
+            if scenario == "same":
+                assert results[0] == results[1] and len(calls) - before == 1
+                with Session(engine) as session:
+                    saved = session.get(FullReportRevision, results[0])
+                    snapshot = (saved.payload_json, saved.payload_sha256, saved.created_at_utc)
+                    tenant = session.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+                    assert workflow.create_full_revision(session, tenant=tenant,
+                        scan_id=data["scan_id"], scope_id=data["scope_snapshot_id"],
+                        catalog_version="bc-check-catalog-1.0.2.57", catalog_sha256="a" * 64,
+                        created_by="test", idempotency_key="same") == results[0]
+                    session.refresh(saved)
+                    assert (saved.payload_json, saved.payload_sha256, saved.created_at_utc) == snapshot
+                    assert len(calls) - before == 1
+            elif scenario == "conflict":
+                assert results.count("conflict") == 1 and len(calls) - before == 1
+            else:
+                assert results[0] != results[1] and len(calls) - before == 2
+            with engine.connect() as conn:
+                count = conn.execute(text("SELECT count(*) FROM full_report_revisions WHERE tenant_id=:tenant AND idempotency_key LIKE :key"), {"tenant": data["tenant_id"], "key": scenario + "%"}).scalar_one()
+                assert count == (2 if scenario == "different" else 1)
     finally:
         engine.dispose()
