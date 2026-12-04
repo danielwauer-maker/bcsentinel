@@ -46,6 +46,23 @@ def test_synthetic_95_findings_full_v6(tenant_factory, scan_factory):
         assert sum(vm["severity"].values()) == 95
         assert sum(row.count for row in report.severity_distribution) == 95
         assert {c for p in report.priority_matrix for c in p.finding_codes} == set(codes)
+        if db.bind.dialect.name == "postgresql":
+            from app.services.full_revision_workflow import create_full_revision, read_full_revision
+            from app.services.full_revision_persistence import RevisionConflict
+            import pytest
+            args = dict(tenant=tenant, scan_id=scan.scan_id, scope_id=scope.id,
+                        catalog_version="bc-check-catalog-1.0.2.57", catalog_sha256="a" * 64,
+                        created_by="test", idempotency_key="fixture-95")
+            revision_id = create_full_revision(db, **args)
+            assert create_full_revision(db, **args) == revision_id
+            with pytest.raises(RevisionConflict):
+                create_full_revision(db, **{**args, "catalog_sha256": "b" * 64})
+            payload = read_full_revision(db, tenant_id=tenant.tenant_id, company_id=scan.bc_company_id,
+                                         scan_id=scan.scan_id, revision_id=revision_id)
+            assert payload["executive"]["issues_count"] == 95
+            assert payload["viewmodel"]["scope"]["findingCount"] == 95
+            assert payload["executive"]["potential_saving_eur"] is None
+            assert payload["viewmodel"]["improvementPotentialEur"] is None
 
 
 def test_revision_builder_passes_v6(tenant_factory, scan_factory):
