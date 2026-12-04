@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_8": {
     "status": "blocked",
-    "detail": "Isolated PostgreSQL 15 built through Alembic 0043: 26 tests passed, including synthetic 95-finding workflow create/read, active triggers, canonical stored payload/hash, retry and changed catalog-hash conflict, and existing persistence regressions. Workflow-level concurrent orchestration, rollback, controlled corruption, full archive comparison after revision and exact independently captured pre/post payload remain open. The caller-supplied catalog hash is not bound to the actual catalog. No customer or production release."
+    "detail": "Isolated PostgreSQL 15 built through Alembic 0043: 26 tests passed. The synthetic workflow fixture includes all 16 referenced codes, compares a payload captured before persistence to stored canonical bytes/hash, tests idempotent retry, savepoint rollback and controlled payload/hash/version/scope corruption. Existing persistence concurrency and migration archive tests passed, but workflow-level parallel calls, archive comparison after workflow, and product regressions remain open. Caller-supplied catalog hash is not bound to the actual catalog. No customer or production release."
   },
   "rev_impl_01b_builder": {
     "status": "blocked",

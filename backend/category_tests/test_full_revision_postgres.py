@@ -22,7 +22,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 
-def test_migration_backed_full_revision_95(db, data):
+def test_migration_backed_full_revision_95(db, data, monkeypatch):
     from app.models import ScanIssueRecord, ScanRunStatus
     from app.assessment_scope_models import AssessmentScopeModule
     from app.services.assessment_scope_service import SUPPORTED_STANDARD_MODULES
@@ -30,6 +30,7 @@ def test_migration_backed_full_revision_95(db, data):
     from app.services.full_revision_workflow import create_full_revision, read_full_revision
     from app.services.full_revision_integrity import canonical_payload
     from app.services.full_revision_persistence import RevisionConflict
+    from app.services import full_revision_workflow as workflow
     scan = db.scalar(select(Scan).where(Scan.scan_id == data["scan_id"]))
     tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
     scope = db.get(AssessmentScopeSnapshot, data["scope_snapshot_id"])
@@ -43,7 +44,8 @@ def test_migration_backed_full_revision_95(db, data):
     db.add(ScanRunStatus(run_id=scan.scan_id, tenant_id=tenant.tenant_id, company_name="Synthetic",
         environment_name="Test", status="completed", updated_at_utc=scan.generated_at_utc))
     catalog = standard_checks()
-    codes = sorted(catalog)[:95]
+    required = {"ITEMS_MISSING_CATEGORY", "ITEMS_MISSING_INVENTORY_POSTING", "ITEMS_NEGATIVE_INVENTORY", "ITEMS_WITHOUT_UNIT_COST", "ITEMS_WITHOUT_UNIT_PRICE", "ITEMS_WITHOUT_VENDOR_NO", "VENDORS_MISSING_ADDRESS", "VENDORS_MISSING_BANK_ACCOUNT", "VENDORS_MISSING_CITY", "VENDORS_MISSING_EMAIL", "VENDORS_MISSING_PAYMENT_METHOD", "VENDORS_MISSING_PAYMENT_TERMS", "VENDORS_MISSING_PHONE", "VENDORS_MISSING_POST_CODE", "CUSTOMER_LEDGER_OVERDUE_30", "VENDOR_LEDGER_OVERDUE_30"}
+    codes = sorted(required) + [code for code in sorted(catalog) if code not in required][:79]
     for index, code in enumerate(codes):
         db.add(ScanIssueRecord(scan_id=scan.scan_id, code=code, category=catalog[code][0],
             title=code, severity="medium", affected_count=1, premium_only=False,
@@ -54,6 +56,12 @@ def test_migration_backed_full_revision_95(db, data):
     args = dict(tenant=tenant, scan_id=scan.scan_id, scope_id=scope.id,
         catalog_version="bc-check-catalog-1.0.2.57", catalog_sha256="a"*64,
         created_by="test", idempotency_key="workflow-95")
+    reference = []
+    original_create = workflow.create_revision
+    def capture(*positional, **kwargs):
+        reference.append(canonical_payload(kwargs["payload"]))
+        return original_create(*positional, **kwargs)
+    monkeypatch.setattr(workflow, "create_revision", capture)
     revision_id = create_full_revision(db, **args)
     row = db.get(FullReportRevision, revision_id)
     payload = read_full_revision(db, tenant_id=tenant.tenant_id, company_id=scan.bc_company_id,
@@ -70,11 +78,37 @@ def test_migration_backed_full_revision_95(db, data):
     assert {f["code"] for f in payload["executive"]["all_findings"]} == set(codes)
     assert {f["code"] for f in payload["viewmodel"]["topFindings"] + payload["viewmodel"]["appendix"]} == set(codes)
     assert canonical_payload(payload) == (row.payload_json, row.payload_sha256)
+    assert reference == [(row.payload_json, row.payload_sha256)]
+    assert required <= {f["code"] for f in payload["executive"]["all_findings"]}
     timestamp = row.created_at_utc
     assert create_full_revision(db, **args) == revision_id
+    assert len(reference) == 1
     assert row.created_at_utc == timestamp
     with pytest.raises(RevisionConflict):
         create_full_revision(db, **{**args, "catalog_sha256": "b"*64})
+    nested = db.begin_nested()
+    rolled_back_id = create_full_revision(db, **{**args, "idempotency_key": "rollback"})
+    nested.rollback()
+    assert read_full_revision(db, tenant_id=data["tenant_id"], company_id=data["company_id"],
+                              scan_id=data["scan_id"], revision_id=rolled_back_id) is None
+    import copy
+    cases = []
+    broken = copy.deepcopy(payload)
+    broken["contract_version"] = "wrong"
+    cases.append(canonical_payload(broken))
+    broken = copy.deepcopy(payload)
+    broken["scope_id"] = scope.id + 100
+    cases.append(canonical_payload(broken))
+    cases.extend([(row.payload_json + " ", row.payload_sha256), (row.payload_json, "0" * 64)])
+    for bad_text, bad_hash in cases:
+        nested = db.begin_nested()
+        db.execute(text("ALTER TABLE full_report_revisions DISABLE TRIGGER full_revision_immutable"))
+        db.execute(text("UPDATE full_report_revisions SET payload_json=:payload, payload_sha256=:hash WHERE revision_id=:id"), {"payload": bad_text, "hash": bad_hash, "id": revision_id})
+        db.expire_all()
+        with pytest.raises(ValueError):
+            read_full_revision(db, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], revision_id=revision_id)
+        nested.rollback()
+        db.expire_all()
 
 
 @pytest.fixture
