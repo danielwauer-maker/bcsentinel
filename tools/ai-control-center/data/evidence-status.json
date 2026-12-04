@@ -12,8 +12,8 @@
   },
   "reviewed_at": "2026-11-19",
   "rev_impl_01a": {
-    "status": "blocked",
-    "detail": "Internal revision service added. Isolated PostgreSQL 15 run: 16 database tests passed including foreign scope, service idempotence, savepoint rollback and tampered stored payload; six integrity unit tests passed. Concurrent writes, populated downgrade and archive preservation remain unverified. Existing retention paths are blocked by revision foreign keys; no production or runtime acceptance."
+    "status": "ready_for_integration_review",
+    "detail": "Isolated PostgreSQL 15: 19 revision database tests and six integrity unit tests passed. Two independent concurrent transactions with matching and differing payloads produced one revision per key and the expected conflict; migration 0043 downgrade refusal, empty upgrade/downgrade/upgrade, and preservation of Full/Validation/Monitoring archives and grants were checked. Retention and deletion policy remain a production blocker; no customer API, runtime acceptance or deployment."
   },
   "work_items": [
     {

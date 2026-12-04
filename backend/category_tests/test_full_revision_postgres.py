@@ -1,5 +1,10 @@
 """Run only against an explicitly supplied disposable PostgreSQL database."""
 import os
+import importlib.util
+from pathlib import Path
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -11,8 +16,10 @@ from sqlalchemy.engine import make_url
 
 from app.models import Scan, Tenant
 from app.assessment_scope_models import AssessmentScopeSnapshot
-from app.report_archive_models import FullReportRevision
+from app.report_archive_models import FullReportRevision, ReportArchive, ReportAccessGrant
 from app.services.full_revision_persistence import create_revision, read_revision, RevisionConflict
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 
 
 @pytest.fixture
@@ -29,7 +36,8 @@ def db():
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
     yield session
     session.close()
-    transaction.rollback()
+    if transaction.is_active:
+        transaction.rollback()
     connection.close()
     engine.dispose()
 
@@ -123,3 +131,79 @@ def test_service_transaction_rollback(db, data):
     revision_id = row.revision_id
     nested.rollback()
     assert read_revision(db, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], revision_id=revision_id) is None
+
+
+def migration_ops(db, monkeypatch):
+    spec = importlib.util.spec_from_file_location("revision_0043", Path(__file__).resolve().parents[1] / "alembic/versions/0043_full_report_revisions.py")
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(db.connection())))
+    return migration
+
+
+def test_downgrade_refuses_nonempty_and_preserves_revision(db, data, monkeypatch):
+    insert(db, data)
+    migration = migration_ops(db, monkeypatch)
+    with pytest.raises(RuntimeError, match="Refusing to drop"):
+        migration.downgrade()
+    row = db.get(FullReportRevision, data["revision_id"])
+    assert row.payload_json == data["payload_json"] and row.payload_sha256 == data["payload_sha256"]
+    assert db.execute(text("SELECT 1")).scalar_one() == 1
+
+
+def test_migration_cycle_preserves_archives_and_grants(db, data, monkeypatch):
+    migration = migration_ops(db, monkeypatch)
+    migration.downgrade()
+    for variant in ("full", "validation", "monitoring"):
+        payload = '{"variant":"' + variant + '","text":"ä"}'
+        db.add(ReportArchive(tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], variant=variant, contract_version="test", payload_json=payload, sha256=sha256(payload.encode()).hexdigest(), created_at_utc=data["created_at_utc"]))
+    db.add(ReportAccessGrant(token_hash="e"*64, tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"], variant="full", created_at_utc=data["created_at_utc"], expires_at_utc=data["created_at_utc"]))
+    db.flush()
+    before = db.execute(text("SELECT id, tenant_id, company_id, scan_id, variant, payload_json, sha256 FROM report_archives ORDER BY variant")).all()
+    grants = db.execute(text("SELECT * FROM report_access_grants ORDER BY id")).all()
+    migration.upgrade()
+    assert db.execute(text("SELECT id, tenant_id, company_id, scan_id, variant, payload_json, sha256 FROM report_archives ORDER BY variant")).all() == before
+    assert db.execute(text("SELECT * FROM report_access_grants ORDER BY id")).all() == grants
+    assert db.execute(text("SELECT count(*) FROM full_report_revisions")).scalar_one() == 0
+    migration.downgrade()
+    migration.upgrade()
+    assert db.execute(text("SELECT id, tenant_id, company_id, scan_id, variant, payload_json, sha256 FROM report_archives ORDER BY variant")).all() == before
+
+
+def test_parallel_requests(db, data):
+    # Commit the isolated fixture so two genuinely independent connections see it.
+    db.flush()
+    db.connection().get_transaction().commit()
+    url = os.environ["REVISION_DISPOSABLE_DATABASE_URL"]
+    engine = create_engine(url, pool_size=3)
+    barrier = threading.Barrier(2, timeout=5)
+    args = {k: v for k, v in data.items() if k not in {"revision_id", "created_at_utc", "request_fingerprint", "payload_sha256", "payload_json"}}
+    def worker(number):
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '5s'"))
+            barrier.wait()
+            try:
+                row, created = create_revision(session, **args, payload={"score": 55 if different and number else 56})
+                result = (row.revision_id, created)
+                session.commit()
+                return result
+            except RevisionConflict:
+                session.rollback()
+                return "conflict"
+    try:
+        for different in (False, True):
+            args["idempotency_key"] = "different" if different else "identical"
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(worker, n) for n in range(2)]
+                results = [f.result(timeout=10) for f in futures]
+            with engine.connect() as conn:
+                rows = conn.execute(text("SELECT revision_id FROM full_report_revisions WHERE tenant_id=:tenant AND scan_id=:scan AND idempotency_key=:key"), {"tenant": data["tenant_id"], "scan": data["scan_id"], "key": args["idempotency_key"]}).scalars().all()
+            assert len(rows) == 1
+            if different:
+                assert results.count("conflict") == 1
+                assert next(x for x in results if x != "conflict")[0] == rows[0]
+            else:
+                assert {x[0] for x in results} == {rows[0]}
+                assert sorted(x[1] for x in results) == [False, True]
+    finally:
+        engine.dispose()

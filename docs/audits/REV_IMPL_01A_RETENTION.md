@@ -10,6 +10,7 @@ Produktionsfreigabe gesondert entschieden und implementiert werden. Diese
 
 Der interne Service ist nicht autorisiert und darf nicht als Kunden-API verwendet
 werden. Der Aufrufer muss Authentifizierung, Rollen und Berechtigungen prüfen und
-Transaktionen committen beziehungsweise zurückrollen. PostgreSQL-Tests für
-Konkurrenz, gefüllten Downgrade und Archiv-Erhalt sind noch offen. Keine Runtime-
+Transaktionen committen beziehungsweise zurückrollen. PostgreSQL-15-Tests für
+Konkurrenz, gefüllten Downgrade und Archiv-Erhalt bestanden isoliert. Die
+Persistenzschicht ist bereit für Integrationsreview; dies ist keine Runtime-
 oder Produktionsfreigabe.
