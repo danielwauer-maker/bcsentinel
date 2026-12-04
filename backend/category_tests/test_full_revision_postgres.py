@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, text, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 from sqlalchemy.engine import make_url
@@ -20,6 +20,61 @@ from app.report_archive_models import FullReportRevision, ReportArchive, ReportA
 from app.services.full_revision_persistence import create_revision, read_revision, RevisionConflict
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
+
+def test_migration_backed_full_revision_95(db, data):
+    from app.models import ScanIssueRecord, ScanRunStatus
+    from app.assessment_scope_models import AssessmentScopeModule
+    from app.services.assessment_scope_service import SUPPORTED_STANDARD_MODULES
+    from app.services.full_category_projection import standard_checks
+    from app.services.full_revision_workflow import create_full_revision, read_full_revision
+    from app.services.full_revision_integrity import canonical_payload
+    from app.services.full_revision_persistence import RevisionConflict
+    scan = db.scalar(select(Scan).where(Scan.scan_id == data["scan_id"]))
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+    scope = db.get(AssessmentScopeSnapshot, data["scope_snapshot_id"])
+    scan.lcy_code = "EUR"
+    scope.included_modules_count = len(SUPPORTED_STANDARD_MODULES)
+    scope.score_value = 56
+    for code, (label, _) in SUPPORTED_STANDARD_MODULES.items():
+        db.add(AssessmentScopeModule(snapshot_id=scope.id, module_code=code, display_name=label,
+            support_status="supported", detection_status="active", decision="include", included_in_score=1,
+            confidence=1.0, detection_reason="synthetic", module_score=56))
+    db.add(ScanRunStatus(run_id=scan.scan_id, tenant_id=tenant.tenant_id, company_name="Synthetic",
+        environment_name="Test", status="completed", updated_at_utc=scan.generated_at_utc))
+    catalog = standard_checks()
+    codes = sorted(catalog)[:95]
+    for index, code in enumerate(codes):
+        db.add(ScanIssueRecord(scan_id=scan.scan_id, code=code, category=catalog[code][0],
+            title=code, severity="medium", affected_count=1, premium_only=False,
+            recommendation_preview="Review", estimated_impact_eur=3843.32 if index == 94 else 600.0))
+    db.flush()
+    triggers = db.execute(text("SELECT tgname FROM pg_trigger WHERE tgrelid='full_report_revisions'::regclass AND tgenabled='O' AND NOT tgisinternal")).scalars().all()
+    assert {"full_revision_binding", "full_revision_immutable"} <= set(triggers)
+    args = dict(tenant=tenant, scan_id=scan.scan_id, scope_id=scope.id,
+        catalog_version="bc-check-catalog-1.0.2.57", catalog_sha256="a"*64,
+        created_by="test", idempotency_key="workflow-95")
+    revision_id = create_full_revision(db, **args)
+    row = db.get(FullReportRevision, revision_id)
+    payload = read_full_revision(db, tenant_id=tenant.tenant_id, company_id=scan.bc_company_id,
+                                 scan_id=scan.scan_id, revision_id=revision_id)
+    assert payload["scope_id"] == scope.id and payload["scope_version"] == scope.version
+    assert payload["executive"]["issues_count"] == 95
+    assert payload["executive"]["estimated_loss_eur"] == 60243.32
+    assert payload["executive"]["data_health_score"] == 56
+    assert payload["executive"]["potential_saving_eur"] is None
+    assert payload["viewmodel"]["improvementPotentialEur"] is None
+    assert payload["contract_version"] == "full-revision-envelope-v1"
+    assert payload["executive"]["contract_version"] == "executive-revision-v1"
+    assert payload["viewmodel"]["contractVersion"] == "full-v6-revision-v1"
+    assert {f["code"] for f in payload["executive"]["all_findings"]} == set(codes)
+    assert {f["code"] for f in payload["viewmodel"]["topFindings"] + payload["viewmodel"]["appendix"]} == set(codes)
+    assert canonical_payload(payload) == (row.payload_json, row.payload_sha256)
+    timestamp = row.created_at_utc
+    assert create_full_revision(db, **args) == revision_id
+    assert row.created_at_utc == timestamp
+    with pytest.raises(RevisionConflict):
+        create_full_revision(db, **{**args, "catalog_sha256": "b"*64})
 
 
 @pytest.fixture

@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_8": {
     "status": "blocked",
-    "detail": "Internal envelope workflow added; two isolated PostgreSQL builder tests passed, including synthetic 95-finding create, hash-checked read, identical retry and changed catalog-hash conflict. ORM test schema was used, not Alembic 0043. Full migration-backed workflow, concurrent orchestration, rollback, corruption, archive/grant preservation and exact before/after comparison remain unverified. No customer or production release."
+    "detail": "Isolated PostgreSQL 15 built through Alembic 0043: 26 tests passed, including synthetic 95-finding workflow create/read, active triggers, canonical stored payload/hash, retry and changed catalog-hash conflict, and existing persistence regressions. Workflow-level concurrent orchestration, rollback, controlled corruption, full archive comparison after revision and exact independently captured pre/post payload remain open. The caller-supplied catalog hash is not bound to the actual catalog. No customer or production release."
   },
   "rev_impl_01b_builder": {
     "status": "blocked",
