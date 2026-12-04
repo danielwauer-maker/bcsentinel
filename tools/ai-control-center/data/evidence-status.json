@@ -11,6 +11,10 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_impl_01a": {
+    "status": "blocked",
+    "detail": "Only isolated canonical JSON and SHA-256 integrity primitives implemented; six focused unit tests passed. Revision table, migration, persistence service, concurrency and PostgreSQL migration/archive regressions not implemented or verified. Not ready for integration."
+  },
   "work_items": [
     {
       "id": "1.01",
