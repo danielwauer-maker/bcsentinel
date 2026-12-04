@@ -11,6 +11,10 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_impl_01b_builder": {
+    "status": "blocked",
+    "detail": "The isolated mapping and its tests were copied from f68c03c; 29 mapping and six integrity unit tests passed. No revision report builder or v6 integration is implemented. Historical finding provenance remains unverified; existing report and v6 builders independently resolve latest scope. No API or runtime acceptance."
+  },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",
     "detail": "Isolated PostgreSQL 15: 19 revision database tests and six integrity unit tests passed. Two independent concurrent transactions with matching and differing payloads produced one revision per key and the expected conflict; migration 0043 downgrade refusal, empty upgrade/downgrade/upgrade, and preservation of Full/Validation/Monitoring archives and grants were checked. Retention and deletion policy remain a production blocker; no customer API, runtime acceptance or deployment."
