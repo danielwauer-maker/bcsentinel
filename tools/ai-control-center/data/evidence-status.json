@@ -11,6 +11,11 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "dev_preflight_01": {
+    "status": "blocked",
+    "detail": "Read-only preflight and operator backup/restore runbook prepared. Shell syntax and an empty disposable PostgreSQL 15 preflight were checked; no DEV connection, backup, restore, migration or deployment occurred. DEV identity, verified backup/restore and deletion concurrency gates remain open; migration NO-GO.",
+    "reference": "docs/audits/DEV_PREFLIGHT_01.md"
+  },
   "rev_lifecycle_01": {
     "status": "blocked",
     "detail": "Scan/tenant deletion preflight now protects all scopes, report archives/grants, scan evidence and validation scope bindings. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected; isolated SQLite HTTP/scan/admin/Free: 31 passed. Full concurrent committed deletion/reconciliation matrix and Full/Validation/Monitoring regressions remain incomplete. DEV migration remains NO-GO without target restore evidence.",
