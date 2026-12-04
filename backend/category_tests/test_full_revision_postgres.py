@@ -180,8 +180,11 @@ def test_unconfirmed_scope_rejected(db, data):
 def test_retention_preflights_and_scope_guard(db, data):
     from fastapi import HTTPException
     from app.services.revision_retention_service import protect_scan_deletion, protect_tenant_deletion, protect_scope_deletion
-    protect_scan_deletion(db, data["tenant_id"], [data["scan_id"]])
-    protect_tenant_deletion(db, data["tenant_id"])
+    for action in (lambda: protect_scan_deletion(db, data["tenant_id"], [data["scan_id"]]),
+                   lambda: protect_tenant_deletion(db, data["tenant_id"])):
+        with pytest.raises(HTTPException) as exc:
+            action()
+        assert exc.value.detail == "SCAN_SCOPE_RETENTION_PROTECTED"
     protect_scope_deletion(db, data["tenant_id"], data["scope_snapshot_id"])
     insert(db, data)
     for action in (lambda: protect_scan_deletion(db, data["tenant_id"], [data["scan_id"]]),
@@ -191,6 +194,28 @@ def test_retention_preflights_and_scope_guard(db, data):
             action()
         assert exc.value.status_code == 409 and exc.value.detail == "REPORT_REVISION_RETENTION_PROTECTED"
     assert db.get(FullReportRevision, data["revision_id"]).payload_json == data["payload_json"]
+
+
+def test_unconfirmed_scope_and_archive_are_protected(db, data):
+    from fastapi import HTTPException
+    from app.services.revision_retention_service import protect_scan_deletion
+    scope = db.get(AssessmentScopeSnapshot, data["scope_snapshot_id"])
+    scope.state, scope.confirmed_at_utc = "auto", None
+    db.flush()
+    with pytest.raises(HTTPException) as exc:
+        protect_scan_deletion(db, data["tenant_id"], [data["scan_id"]])
+    assert exc.value.detail == "SCAN_SCOPE_RETENTION_PROTECTED"
+    db.add(Scan(scan_id="archived-scan", tenant_id=data["tenant_id"], scan_type="deep",
+                generated_at_utc=data["created_at_utc"], data_score=56, checks_count=0,
+                issues_count=0, summary_headline="test", summary_rating="test"))
+    db.flush()
+    db.add(ReportArchive(tenant_id=data["tenant_id"], company_id=data["company_id"],
+        scan_id="archived-scan", variant="full", contract_version="test", payload_json="{}",
+        sha256="a"*64, created_at_utc=data["created_at_utc"]))
+    db.flush()
+    with pytest.raises(HTTPException) as exc:
+        protect_scan_deletion(db, data["tenant_id"], ["archived-scan"])
+    assert exc.value.detail == "SCAN_EVIDENCE_RETENTION_PROTECTED"
 
 
 def test_delete_and_reconcile_preflight_before_mutation(db, data, monkeypatch):
@@ -595,8 +620,8 @@ def test_retention_waits_for_inflight_revision(db, data, finish):
                 protect_scan_deletion(session, data["tenant_id"], [data["scan_id"]])
                 return "allowed"
             except HTTPException as exc:
-                assert exc.status_code == 409 and exc.detail == "REPORT_REVISION_RETENTION_PROTECTED"
-                return "protected"
+                assert exc.status_code == 409
+                return exc.detail
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             fw, fd = pool.submit(writer), pool.submit(deleter)
@@ -612,7 +637,7 @@ def test_retention_waits_for_inflight_revision(db, data, finish):
             finally:
                 release.set()
             fw.result(timeout=12)
-            assert fd.result(timeout=12) == ("protected" if finish == "commit" else "allowed")
+            assert fd.result(timeout=12) == ("REPORT_REVISION_RETENTION_PROTECTED" if finish == "commit" else "SCAN_SCOPE_RETENTION_PROTECTED")
         with Session(engine) as session:
             assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
             assert (session.get(FullReportRevision, data["revision_id"]) is not None) == (finish == "commit")
@@ -622,6 +647,7 @@ def test_retention_waits_for_inflight_revision(db, data, finish):
 
 def test_retention_lock_first_blocks_revision_until_rollback(db, data):
     import time
+    from fastapi import HTTPException
     from app.services.revision_retention_service import protect_scan_deletion
     db.flush()
     db.connection().get_transaction().commit()
@@ -639,7 +665,9 @@ def test_retention_lock_first_blocks_revision_until_rollback(db, data):
     try:
         with Session(engine) as deletion:
             deletion.execute(text("SET LOCAL statement_timeout = '10s'"))
-            protect_scan_deletion(deletion, data["tenant_id"], [data["scan_id"]])
+            with pytest.raises(HTTPException) as exc:
+                protect_scan_deletion(deletion, data["tenant_id"], [data["scan_id"]])
+            assert exc.value.detail == "SCAN_SCOPE_RETENTION_PROTECTED"
             with ThreadPoolExecutor(max_workers=1) as pool:
                 future = pool.submit(writer)
                 try:

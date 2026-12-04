@@ -11,6 +11,11 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_lifecycle_01": {
+    "status": "blocked",
+    "detail": "Scan/tenant deletion preflight now protects all scopes, report archives/grants, scan evidence and validation scope bindings. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected; isolated SQLite HTTP/scan/admin/Free: 31 passed. Full concurrent committed deletion/reconciliation matrix and Full/Validation/Monitoring regressions remain incomplete. DEV migration remains NO-GO without target restore evidence.",
+    "reference": "docs/audits/REV_LIFECYCLE_01.md"
+  },
   "rev_retention_03b": {
     "status": "blocked",
     "detail": "On isolated PostgreSQL 15/Alembic 0043, scan deletion with an existing confirmed scope but no revision raised FK 23503 assessment_scope_snapshots_scan_id_fkey; that exact conflict is now rolled back and translated to 409 SCAN_SCOPE_RETENTION_PROTECTED. Two real HTTP tests passed, including a delete blocked by an uncommitted revision until commit. 34 PostgreSQL persistence/retention tests passed, four separately managed tests deselected; 23 scan/admin/HTTP tests passed on isolated SQLite. Delete-wins, both concurrent reconciliation cases, and two overlapping delete calls remain untested; no complete parallel gate or DEV migration approval."
