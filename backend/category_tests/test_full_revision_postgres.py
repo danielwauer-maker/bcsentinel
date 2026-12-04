@@ -438,3 +438,44 @@ def test_z_full_workflow_parallel(db, data, monkeypatch):
                 assert count == (2 if scenario == "different" else 1)
     finally:
         engine.dispose()
+
+
+def test_z_retention_revision_insert_before_delete_guard(db, data):
+    from fastapi import HTTPException
+    from app.services.revision_retention_service import protect_scan_deletion
+    db.flush()
+    db.connection().get_transaction().commit()
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=3)
+    inserted = threading.Event()
+    checking = threading.Event()
+    def writer():
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '8s'"))
+            insert(session, data)
+            inserted.set()
+            assert checking.wait(5)
+            session.commit()
+    def deleter():
+        assert inserted.wait(5)
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL lock_timeout = '6s'"))
+            session.execute(text("SET LOCAL statement_timeout = '8s'"))
+            checking.set()
+            try:
+                protect_scan_deletion(session, data["tenant_id"], [data["scan_id"]])
+            except HTTPException as exc:
+                assert exc.status_code == 409 and exc.detail == "REPORT_REVISION_RETENTION_PROTECTED"
+                session.rollback()
+                return "protected"
+            raise AssertionError("committed revision must prevent deletion")
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            writing = pool.submit(writer)
+            deleting = pool.submit(deleter)
+            writing.result(timeout=12)
+            assert deleting.result(timeout=12) == "protected"
+        with Session(engine) as session:
+            assert session.get(FullReportRevision, data["revision_id"]) is not None
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+    finally:
+        engine.dispose()
