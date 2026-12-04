@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_builder": {
     "status": "blocked",
-    "detail": "An internal v6 entry point now validates a supplied report and explicit scope without rebuilding or selecting latest; 28 focused v6, standard scope and Free tests passed on isolated SQLite. Full explicit-scope executive builder, mapping integration, report/scope provenance binding, persistence integration and PostgreSQL regression remain open. No API or runtime acceptance."
+    "detail": "Added isolated explicit scope lookup and catalog-pair selection helpers, not connected to an ExecutiveReport builder. 37 mapping, scope-selection and integrity unit tests passed; the scope lookup itself and complete Executive/v6 aggregation remain unverified. Full builder, provenance, persistence integration and runtime acceptance remain open."
   },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",
