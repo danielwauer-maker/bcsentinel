@@ -1,0 +1,39 @@
+"""Fail-closed deletion preflights for immutable report revisions."""
+from fastapi import HTTPException
+from sqlalchemy import select
+
+from app.assessment_scope_models import AssessmentScopeSnapshot
+from app.models import Scan, Tenant
+from app.report_archive_models import FullReportRevision
+
+PROTECTED = "REPORT_REVISION_RETENTION_PROTECTED"
+
+
+def _deny_if_revision(db, *conditions):
+    if db.scalar(select(FullReportRevision.revision_id).where(*conditions).limit(1)) is not None:
+        raise HTTPException(status_code=409, detail=PROTECTED)
+
+
+def protect_scan_deletion(db, tenant_id, scan_ids):
+    ids = sorted(set(scan_ids))
+    if not ids:
+        return
+    # Lock parents before checking. PostgreSQL FK key-share locks prevent a
+    # concurrent revision insert from passing the check/delete boundary.
+    db.scalars(select(Scan).where(Scan.tenant_id == tenant_id, Scan.scan_id.in_(ids))
+               .order_by(Scan.scan_id).with_for_update()).all()
+    _deny_if_revision(db, FullReportRevision.tenant_id == tenant_id,
+                      FullReportRevision.scan_id.in_(ids))
+
+
+def protect_tenant_deletion(db, tenant_id):
+    db.scalar(select(Tenant.tenant_id).where(Tenant.tenant_id == tenant_id).with_for_update())
+    _deny_if_revision(db, FullReportRevision.tenant_id == tenant_id)
+
+
+def protect_scope_deletion(db, tenant_id, scope_id):
+    db.scalar(select(AssessmentScopeSnapshot.id).where(
+        AssessmentScopeSnapshot.tenant_id == tenant_id,
+        AssessmentScopeSnapshot.id == scope_id).with_for_update())
+    _deny_if_revision(db, FullReportRevision.tenant_id == tenant_id,
+                      FullReportRevision.scope_snapshot_id == scope_id)

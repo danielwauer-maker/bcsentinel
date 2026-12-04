@@ -176,6 +176,79 @@ def test_unconfirmed_scope_rejected(db, data):
         insert(db, data)
 
 
+def test_retention_preflights_and_scope_guard(db, data):
+    from fastapi import HTTPException
+    from app.services.revision_retention_service import protect_scan_deletion, protect_tenant_deletion, protect_scope_deletion
+    protect_scan_deletion(db, data["tenant_id"], [data["scan_id"]])
+    protect_tenant_deletion(db, data["tenant_id"])
+    protect_scope_deletion(db, data["tenant_id"], data["scope_snapshot_id"])
+    insert(db, data)
+    for action in (lambda: protect_scan_deletion(db, data["tenant_id"], [data["scan_id"]]),
+                   lambda: protect_tenant_deletion(db, data["tenant_id"]),
+                   lambda: protect_scope_deletion(db, data["tenant_id"], data["scope_snapshot_id"])):
+        with pytest.raises(HTTPException) as exc:
+            action()
+        assert exc.value.status_code == 409 and exc.value.detail == "REPORT_REVISION_RETENTION_PROTECTED"
+    assert db.get(FullReportRevision, data["revision_id"]).payload_json == data["payload_json"]
+
+
+def test_delete_and_reconcile_preflight_before_mutation(db, data, monkeypatch):
+    from contextlib import nullcontext
+    from fastapi import HTTPException
+    from app.routers import scans
+    from app.models import ScanIssueRecord
+    monkeypatch.setattr(scans, "SessionLocal", lambda: nullcontext(db))
+    monkeypatch.setattr(scans, "load_authenticated_tenant", lambda *args: None)
+    db.add(ScanIssueRecord(scan_id=data["scan_id"], code="retention-test", title="test",
+                           severity="low", affected_count=1, premium_only=False,
+                           recommendation_preview="test"))
+    db.add(Scan(scan_id="unprotected-reconcile", tenant_id=data["tenant_id"], scan_type="deep",
+                generated_at_utc=data["created_at_utc"], data_score=56, checks_count=0,
+                issues_count=0, summary_headline="test", summary_rating="test"))
+    db.flush()
+    insert(db, data)
+    with pytest.raises(HTTPException) as exc:
+        scans.delete_scan(data["tenant_id"], data["scan_id"], (data["tenant_id"], "token"))
+    assert exc.value.status_code == 409 and exc.value.detail == "REPORT_REVISION_RETENTION_PROTECTED"
+    with pytest.raises(HTTPException) as exc:
+        scans.reconcile_scans(scans.ScanReconcilePayload(tenant_id=data["tenant_id"], scan_ids=[]), (data["tenant_id"], "token"))
+    assert exc.value.status_code == 409
+    assert db.scalar(select(ScanIssueRecord.id).where(ScanIssueRecord.scan_id == data["scan_id"])) is not None
+    assert db.get(FullReportRevision, data["revision_id"]) is not None
+    assert db.get(AssessmentScopeSnapshot, data["scope_snapshot_id"]) is not None
+    assert db.scalar(select(Scan.id).where(Scan.scan_id == "unprotected-reconcile")) is not None
+    with pytest.raises(HTTPException) as denied:
+        scans.delete_scan(data["tenant_id"], data["scan_id"], ("wrong-tenant", "token"))
+    assert denied.value.status_code == 403
+
+
+def test_admin_tenant_delete_with_revision_denied(db, data, monkeypatch):
+    from contextlib import nullcontext
+    from fastapi import HTTPException
+    from app.routers import admin
+    insert(db, data)
+    monkeypatch.setattr(admin, "SessionLocal", lambda: nullcontext(db))
+    with pytest.raises(HTTPException) as exc:
+        admin.delete_tenant(data["tenant_id"], admin_username="test-admin")
+    assert exc.value.status_code == 409 and exc.value.detail == "REPORT_REVISION_RETENTION_PROTECTED"
+    assert db.scalar(select(Tenant.id).where(Tenant.tenant_id == data["tenant_id"])) is not None
+    assert db.get(FullReportRevision, data["revision_id"]) is not None
+
+
+def test_unprotected_scan_delete_remains_available(db, data, monkeypatch):
+    from contextlib import nullcontext
+    from app.routers import scans
+    monkeypatch.setattr(scans, "SessionLocal", lambda: nullcontext(db))
+    monkeypatch.setattr(scans, "load_authenticated_tenant", lambda *args: None)
+    db.add(Scan(scan_id="unprotected", tenant_id=data["tenant_id"], scan_type="deep",
+                generated_at_utc=data["created_at_utc"], data_score=56, checks_count=0,
+                issues_count=0, summary_headline="test", summary_rating="test"))
+    db.flush()
+    result = scans.delete_scan(data["tenant_id"], "unprotected", (data["tenant_id"], "token"))
+    assert result.status_code == 200
+    assert db.scalar(select(Scan.id).where(Scan.scan_id == "unprotected")) is None
+
+
 @pytest.mark.parametrize("sql", [
     "UPDATE full_report_revisions SET payload_json='x'",
     "DELETE FROM full_report_revisions",
