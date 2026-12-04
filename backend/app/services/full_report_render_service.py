@@ -190,10 +190,12 @@ def _render_full_vm_from_report(db, tenant, scan, scope, report):
     finding_impact = round(sum(_currency(f.estimated_impact_eur) for f in findings), 2)
     area_impact = round(sum(row["impactEur"] for row in area_rows), 2)
     total_impact = _currency(report.estimated_loss_eur)
-    potential_impact = _currency(report.potential_saving_eur)
-    if potential_impact > total_impact + 0.5:
+    from app.schemas.report import RevisionExecutiveReport
+    is_revision = isinstance(report, RevisionExecutiveReport)
+    potential_impact = None if is_revision else _currency(report.potential_saving_eur)
+    if potential_impact is not None and potential_impact > total_impact + 0.5:
         _deny("improvement potential exceeds modeled total exposure")
-    if not findings and (total_impact != 0 or potential_impact != 0):
+    if not findings and (total_impact != 0 or (potential_impact is not None and potential_impact != 0)):
         _deny("financial impact without findings")
     reconciled = isclose(finding_impact, area_impact, abs_tol=0.01) and isclose(
         area_impact, total_impact, abs_tol=0.01
@@ -255,7 +257,7 @@ def _render_full_vm_from_report(db, tenant, scan, scope, report):
     top_codes = {f["code"] for f in top}
     # Non-top findings are included once in the appendix, including 50+ rows.
     appendix = [f for f in detail if f["code"] not in top_codes and f["code"] not in featured_codes]
-    return {
+    vm = {
         "basis": "scan_evidence", "kind": "full",
         "meta": {
             "company": report.company_label,
@@ -301,3 +303,7 @@ def _render_full_vm_from_report(db, tenant, scan, scope, report):
         "appendix": appendix,
         "exceptions": exceptions,
     }
+    if is_revision:
+        vm["contractVersion"] = "full-v6-revision-v1"
+        vm["savingsStatus"] = "not_established"
+    return vm

@@ -325,7 +325,7 @@ def build_revision_executive_report(db: Session, tenant: Tenant, scan_id: str, s
         _severity_distribution, score_status, _money, _number,
         MASTER_DATA_MODULES, FINANCIAL_CATEGORIES, module_label,
     )
-    from app.schemas.report import ReportKpi, ReportCategoryScore
+    from app.schemas.report import ReportKpi, ReportCategoryScore, RevisionExecutiveReport
 
     scan, scope = load_revision_scope(db, tenant, scan_id, scope_id)
     issues = db.scalars(select(ScanIssueRecord).where(ScanIssueRecord.scan_id == scan_id)).all()
@@ -364,10 +364,13 @@ def build_revision_executive_report(db: Session, tenant: Tenant, scan_id: str, s
         "kpis": [
             ReportKpi(label="Data Health Score", value=f"{scope.score_value}/100", note=score_status(scope.score_value, language)),
             ReportKpi(label="Geschaetzter Business Impact" if german else "Estimated Business Impact", value=_money(report.estimated_loss_eur, language), note="Jahreswert" if german else "Annualized estimate"),
-            ReportKpi(label="Potenzielle Einsparung" if german else "Potential Saving", value=_money(report.potential_saving_eur, language), note="Realisierbares Verbesserungspotenzial" if german else "Recoverable improvement potential"),
             ReportKpi(label="Prüftreffer" if german else "Check occurrences", value=_number(report.affected_records, language), note=f"Across {report.issues_count} findings"),
         ],
     })
     report = _apply_exception_snapshot(db, tenant, scan_id, report)
+    values = report.model_dump()
+    values.update(contract_version="executive-revision-v1", potential_saving_eur=None,
+                  savings_status="not_established")
+    report = RevisionExecutiveReport.model_validate(values)
     build_full_render_vm_from_report(db, tenant, scan, scope, report)
     return report

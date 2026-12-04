@@ -30,6 +30,12 @@ def test_synthetic_95_findings_full_v6(tenant_factory, scan_factory):
         db.flush()
         report = build_revision_executive_report(db, tenant, scan.scan_id, scope.id)
         vm = build_full_render_vm_from_report(db, tenant, scan, scope, report)
+        assert report.contract_version == "executive-revision-v1"
+        assert report.potential_saving_eur is None and report.savings_status == "not_established"
+        assert vm["contractVersion"] == "full-v6-revision-v1"
+        assert vm["improvementPotentialEur"] is None
+        assert vm["validationBaseline"]["potentialEur"] is None
+        assert not any("Saving" in k.label or "Einsparung" in k.label for k in report.kpis)
         assert report.issues_count == 95 and report.data_health_score == 56
         assert report.estimated_loss_eur == 60243.32
         assert sum(a.estimated_impact_eur for a in report.business_area_impact) == 60243.32
@@ -72,3 +78,14 @@ def test_revision_builder_passes_v6(tenant_factory, scan_factory):
         assert {f.category for f in other.all_findings} == {"Purchasing", "Finance"}
         assert other.issues_count == 2 and other.estimated_loss_eur == 40.0
         assert other.data_health_score == excluded.score_value
+        for excluded_codes in ({"purchasing"}, {"finance"}, {"finance", "purchasing"}):
+            decisions = {"inventory": "include", "purchasing": "include", "finance": "include"}
+            decisions.update({key: "exclude" for key in excluded_codes})
+            candidate_scope = confirm_scope(db, scan, decisions)
+            candidate = build_revision_executive_report(db, tenant, scan.scan_id, candidate_scope.id)
+            candidate_vm = build_full_render_vm_from_report(db, tenant, scan, candidate_scope, candidate)
+            expected = {"Inventory", "Purchasing", "Finance"} - {x.title() for x in excluded_codes}
+            assert {f.category for f in candidate.all_findings} == expected
+            assert candidate_vm["scope"]["findingCount"] == len(expected)
+            assert candidate_vm["improvementPotentialEur"] is None
+            assert candidate.estimated_loss_eur == sum(f.estimated_impact_eur for f in candidate.all_findings)

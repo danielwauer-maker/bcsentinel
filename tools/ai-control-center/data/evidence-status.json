@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_builder": {
     "status": "blocked",
-    "detail": "Revision headline and rating now derive from confirmed scope. 52 focused SQLite tests passed across builder, legacy Executive, Free, v6, scope, Validation and Monitoring. Field matrix documents unresolved unknown savings representation, full module exclusion and field consistency checks. No persistence integration or customer runtime acceptance."
+    "detail": "Internal executive-revision-v1 and full-v6-revision-v1 represent unestablished savings as null with no numeric savings KPI. 52 focused SQLite tests passed across builder, legacy Executive, Free, v6, scope, Validation and Monitoring; two builder tests passed on isolated PostgreSQL 15 including synthetic 95 findings and scope exclusion cases. Full field consistency, UI/PDF support and provenance remain open; no customer runtime acceptance."
   },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",

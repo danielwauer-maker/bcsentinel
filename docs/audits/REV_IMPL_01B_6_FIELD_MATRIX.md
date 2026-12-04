@@ -12,7 +12,7 @@ aktuellen Lauf nachgewiesene Prüfungen, keine Produktiv- oder BC-Runtime-Freiga
 | data_health_score, score_status, rating | bestätigter Scope / bestehende Score-Skala | Score und Label aus Snapshot; neuer Builder-Test PASS |
 | total_records, checks_count, checks_total | ursprüngliche Scan-Metadaten | keine Finding-Scope-Projektion; ausgeführte Coverage nicht unabhängig belegt |
 | issues_count, affected_records, estimated_loss_eur | akzeptierte Findings | Scope-abhängig; Builder-Tests für Counts und Impact PASS |
-| potential_saving_eur | ursprünglicher Scanwert proportional zum Scope-Impact | **nicht ausreichend belegt**; vorhandener Vertrag und v6 verlangen Zahl; unbekannt darf nicht als Null ausgegeben werden |
+| potential_saving_eur | Revisionsvertrag `executive-revision-v1` | `null`, Status `not_established`; isolierter Executive-/v6-Test PASS |
 | estimated_premium_price_monthly, roi_eur | interne Scan-/Commercial-Werte, aus Serialisierung ausgeschlossen | nicht für Revision bestätigt; kein neuer Produktpreisvertrag |
 | validated_improvement_eur, realized_saving_eur | bestehender optionaler Reportvertrag | keine validierte Revisionsevidenz; muss unbekannt bleiben |
 | validation_baseline_eligible, validation_baseline_scan_id | Scan-ID und Verbrauch eines Validation-Credits | v6-Prüfung vorhanden; vollständiger Baseline-Nachweis offen |
@@ -22,12 +22,13 @@ aktuellen Lauf nachgewiesene Prüfungen, keine Produktiv- oder BC-Runtime-Freiga
 | business_area_impact | akzeptierte Findings und Scope-Modulscore | Summe und v6-Reconciliation in synthetischen Tests; Cent-Rundung und Ausschlussmatrix offen |
 | severity_distribution | akzeptierte Findings | neu berechnet; 95er Gesamtzahl früher getestet, alle Stufen noch offen |
 | priority_matrix | akzeptierte Findings und bestehende Regeln | v6 prüft Referenzen; vollständige Randfälle offen |
-| kpis | Scope-Score, akzeptierter Impact/Count und potenzielle Einsparung | erster Teil neu berechnet; Einsparungs-KPI übernimmt unbelegten Wert |
+| kpis | Scope-Score, akzeptierter Impact/Count | kein Einsparungs-KPI im Revisionsvertrag; isolierter Test PASS |
 | recommended_actions, next_steps | bestehende allgemeine statische Texte | nicht als Finding-Nachweis behandeln; Eignung für ausgeschlossene Module offen |
 
-Der aktuelle v6-Vertrag `improvementPotentialEur` erwartet eine Zahl und
-`ExecutiveReport.potential_saving_eur` ist nicht nullable. Eine Darstellung von
-unbekannt als 0 wäre fachlich falsch. Eine versionierte, nullable Revisions-
-Repräsentation mit entsprechender v6-Verarbeitung und Tests ist noch zu entwickeln;
-der Legacy-Vertrag darf nicht stillschweigend geändert werden. Historische
-Provenienz und Retention bleiben zusätzliche separate Freigabepunkte.
+Der isolierte Vertrag `executive-revision-v1` und das Viewmodel
+`full-v6-revision-v1` stellen die unbelegte Einsparung als `null` und
+`not_established` dar, auch in `validationBaseline.potentialEur`. Der Legacy-v6-
+Vertrag bleibt unverändert. Spätere PDF-/UI-Renderer müssen diesen neuen Vertrag
+explizit unterstützen und `null` als unbekannt darstellen. Historische
+Provenienz und Retention bleiben zusätzliche separate Freigabepunkte. Der
+vollständige feldweise und lokalisierte Konsistenznachweis bleibt offen.
