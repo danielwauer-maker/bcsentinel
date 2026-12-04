@@ -1,5 +1,54 @@
 # REV-INTEGRATION-01 – Integrationsprüfung
 
+Nachtrag REV-CONCURRENCY-01 auf `e88f358b1dde764df3c6d07aaf6a528761b07bcd`:
+Die vier früher abgewählten Tests bestanden jeweils einzeln auf isoliertem
+PostgreSQL 15 / Alembic 0043. Der vollständige gemeinsame Lauf ohne Ausschlüsse
+ergab 36 bestanden, einen fehlgeschlagenen Test und zwei Setup-Fehler. Bereits
+committete Testrevisionen verhindern den erwarteten leeren Migrations-Downgrade;
+spätere Tests kollidieren zusätzlich auf der festen Tenant-ID `test-rev`.
+Die Testisolation und die Konkurrenzfälle A–G sind noch nicht vollständig
+abgeschlossen. Die Reconciliation-Korrektur aus `e88f358` verlangt den Status
+`backend_reconciled` beim Speichern und Lesen; die historische Bewertung unten
+bezieht sich auf den vorherigen Kandidaten, nicht auf diesen aktuellen Stand.
+
+Testumgebung: frische, wegwerfbare lokale PostgreSQL-Instanzen, PostgreSQL
+15.19, reguläres Alembic-Upgrade auf `0043_full_report_revisions`. Die vier
+Einzelaufrufe mit `pytest -q category_tests/test_full_revision_postgres.py::<Name>`
+bestanden: `test_z_full_workflow_parallel`,
+`test_z_retention_revision_insert_before_delete_guard`,
+`test_z_scope_conflict_has_controlled_real_http_response` und
+`test_z_real_http_delete_waits_for_revision_commit` (jeweils 1 Test). Der
+uneingeschränkte gemeinsame Aufruf `pytest -q
+category_tests/test_full_revision_postgres.py
+category_tests/test_full_revision_integrity.py --tb=short` ergab 36 bestanden,
+1 fehlgeschlagen, 2 Setup-Fehler, 0 übersprungen. Der fehlgeschlagene Test war
+`test_migration_cycle_preserves_archives_and_grants`; die Setup-Fehler betrafen
+`test_z_full_workflow_parallel` und
+`test_z_retention_revision_insert_before_delete_guard`.
+
+Der zusätzliche Aufruf `pytest -q
+category_tests/test_full_revision_postgres.py::test_retention_waits_for_inflight_revision
+category_tests/test_full_revision_postgres.py::test_retention_lock_first_blocks_revision_until_rollback
+--tb=short` bestand mit 3 Tests: Revision-Commit und -Rollback vor dem Guard
+sowie Guard-Sperre vor Revisions-Insert und anschließendem Rollback. Diese
+Tests ersetzen keinen tatsächlich committeten Lösch- oder Reconciliation-Lauf.
+
+| Konkurrenzfall | Nachweis in diesem Lauf |
+| --- | --- |
+| A: zwei Scan-Löschungen | NOT RUN |
+| B: Reconciliation und Löschung | NOT RUN |
+| C: zwei überlappende Reconciliations | NOT RUN |
+| D: Revision und Reconciliation | NOT RUN |
+| E: Löschung gewinnt vor Revision | NOT RUN; für eine gültige Revision ist ein bestätigter und damit geschützter Scope erforderlich. Ein zulässiger vollständiger Ablauf ist gesondert nachzuweisen. |
+| F: Revision gewinnt vor Löschung | PARTIELL: echter HTTP-409 nach Revisions-Commit und Erhalt von Scan und Revision; kein vollständiger Vergleich sämtlicher Evidenz. |
+| G: gemischte Reconciliation-Kandidaten | NOT RUN unter Konkurrenz |
+
+Der Retention-Guard sperrt Scan-Zeilen sortiert mit `FOR UPDATE`, bevor er die
+Revisionen und weitere Evidenz prüft. `commit_scan_deletions` übersetzt nur den
+bekannten Scope-Fremdschlüsselkonflikt in einen 409. Diese Codeprüfung ersetzt
+keinen vollständigen Nachweis aller Commit-Reihenfolgen und Deadlock-Fälle.
+Keine produktive Logik wurde in REV-CONCURRENCY-01 geändert.
+
 Nachtrag REV-INTEGRATION-02: Der zuvor dokumentierte Reconciliation-Mangel
 wurde im aktuellen Arbeitsstand für Speichern und Abruf abgesichert. Auf
 isoliertem PostgreSQL 15 über Alembic 0043 bestanden 35 Tests (vier abgewählt),
@@ -40,7 +89,8 @@ es wurde kein öffentlicher Revisionserzeugungs-Endpunkt gefunden.
 * **Parallelitätsmatrix nicht abgeschlossen:** tatsächliche konkurrierende
   Lösch-Commits und Reconciliation-Rennen wurden in diesem Lauf nicht ausgeführt.
   Die älteren Teiltests ersetzen diesen Nachweis nicht.
-* `full_report_render_service.py` kennzeichnet unversöhnte Beträge als
+* Historischer Stand `eb9e058` (durch `e88f358` korrigiert):
+  `full_report_render_service.py` kennzeichnet unversöhnte Beträge als
   `backend_unreconciled`; `full_revision_workflow.py` lehnt diesen Status nicht
   explizit ab. Ein Test und eine Entscheidung zum fail-closed Revisionsvertrag
   sind vor Freigabe erforderlich.
