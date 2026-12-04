@@ -11,6 +11,12 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "full_category_01": {
+    "status": "blocked",
+    "base_commit": "8c91473dbbdad9bace5594795a250c0cd03e8a54",
+    "detail": "A separate, non-issued category preview uses the pinned 199-check catalog. 78 focused tests passed across two isolated temporary SQLite test runs, including synthetic 95-finding impact, existing scope, Free/Full access and immutable archive tests. An initial in-memory SQLite attempt produced 5 setup errors due to separate connections; the temporary file rerun passed. Legacy report endpoints and archives are unchanged. Authorized immutable report revision storage and integrated revision/access tests remain open. No runtime acceptance or deployment.",
+    "reference": "docs/audits/FULL_CATEGORY_01_MAPPING.md"
+  },
   "work_items": [
     {
       "id": "1.01",
