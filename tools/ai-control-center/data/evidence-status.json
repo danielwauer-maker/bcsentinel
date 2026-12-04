@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_builder": {
     "status": "blocked",
-    "detail": "Added isolated explicit scope lookup and catalog-pair selection helpers, not connected to an ExecutiveReport builder. 37 mapping, scope-selection and integrity unit tests passed; the scope lookup itself and complete Executive/v6 aggregation remain unverified. Full builder, provenance, persistence integration and runtime acceptance remain open."
+    "detail": "Explicit scope lookup now tested with two confirmed versions in isolated SQLite; 28 scope, existing v6 and Free regression tests passed. No explicit-scope ExecutiveReport builder or complete Executive/v6 aggregation has been implemented. Provenance, persistence integration and runtime acceptance remain open."
   },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",
