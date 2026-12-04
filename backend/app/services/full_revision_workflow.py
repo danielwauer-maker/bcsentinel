@@ -10,6 +10,10 @@ from app.services.full_revision_scope import load_revision_scope
 ENVELOPE_VERSION = "full-revision-envelope-v1"
 
 
+class RevisionReconciliationError(ValueError):
+    """A revision must not persist or return unreconciled financial data."""
+
+
 def create_full_revision(db, *, tenant, scan_id, scope_id, catalog_version,
                          catalog_sha256, created_by, idempotency_key):
     """Use a transaction-scoped lock; caller owns authorization and transaction."""
@@ -56,6 +60,9 @@ def _validate_envelope(payload, scope_id, scope_version):
     report, vm = payload.get("executive"), payload.get("viewmodel")
     if not isinstance(report, dict) or not isinstance(vm, dict):
         raise ValueError("Invalid revision content")
+    impact_model = vm.get("impactModel")
+    if not isinstance(impact_model, dict) or impact_model.get("reconciliationStatus") != "backend_reconciled":
+        raise RevisionReconciliationError("Revision impact reconciliation required")
     if (report.get("contract_version") != "executive-revision-v1"
             or vm.get("contractVersion") != "full-v6-revision-v1"
             or report.get("potential_saving_eur") is not None

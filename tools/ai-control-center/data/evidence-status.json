@@ -11,6 +11,16 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_integration_02": {
+    "status": "blocked",
+    "detail": "Revision envelopes now require backend_reconciled at creation and read. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected, including persisted synthetic 95-finding workflow and invalid/missing/unknown/rehashed manipulated reconciliation status. 49 focused legacy/v6/Free/Validation/Monitoring SQLite tests passed. Deletion concurrency remains open; no DEV integration or customer release.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_integration_01": {
+    "status": "blocked",
+    "detail": "Candidate eb9e058: 35 isolated PostgreSQL 15 Alembic-backed tests passed, four deselected; 72 focused SQLite tests passed. Complete concurrent deletion/reconciliation matrix remains open, and unreconciled v6 status is not explicitly rejected by revision workflow. A previously reported DEV-copy restore/migration was not independently verified in this run. No deployment or customer acceptance.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
   "rev_lifecycle_01": {
     "status": "blocked",
     "detail": "Scan/tenant deletion preflight now protects all scopes, report archives/grants, scan evidence and validation scope bindings. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected; isolated SQLite HTTP/scan/admin/Free: 31 passed. Full concurrent committed deletion/reconciliation matrix and Full/Validation/Monitoring regressions remain incomplete. DEV migration remains NO-GO without target restore evidence.",

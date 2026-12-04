@@ -56,6 +56,35 @@ def test_migration_backed_full_revision_95(db, data, monkeypatch):
     args = dict(tenant=tenant, scan_id=scan.scan_id, scope_id=scope.id,
         catalog_version="bc-check-catalog-1.0.2.57", catalog_sha256="a"*64,
         created_by="test", idempotency_key="workflow-95")
+    original_vm_builder = workflow.build_full_render_vm_from_report
+    def mismatched_vm(db_arg, tenant_arg, scan_arg, scope_arg, report_arg):
+        areas = list(report_arg.business_area_impact)
+        areas[0] = areas[0].model_copy(update={"estimated_impact_eur": areas[0].estimated_impact_eur + 5})
+        mismatched = report_arg.model_copy(update={"business_area_impact": areas})
+        result = original_vm_builder(db_arg, tenant_arg, scan_arg, scope_arg, mismatched)
+        assert result["impactModel"]["reconciliationStatus"] == "backend_unreconciled"
+        return result
+    monkeypatch.setattr(workflow, "build_full_render_vm_from_report", mismatched_vm)
+    with pytest.raises(workflow.RevisionReconciliationError):
+        create_full_revision(db, **{**args, "idempotency_key": "bad-areas"})
+    assert db.scalar(select(FullReportRevision.revision_id).where(
+        FullReportRevision.tenant_id == tenant.tenant_id,
+        FullReportRevision.idempotency_key == "bad-areas")) is None
+    for bad_status in ("backend_unreconciled", "unknown", None):
+        def altered_vm(*positional, **kwargs):
+            vm = original_vm_builder(*positional, **kwargs)
+            if bad_status is None:
+                vm["impactModel"].pop("reconciliationStatus")
+            else:
+                vm["impactModel"]["reconciliationStatus"] = bad_status
+            return vm
+        monkeypatch.setattr(workflow, "build_full_render_vm_from_report", altered_vm)
+        with pytest.raises(workflow.RevisionReconciliationError):
+            create_full_revision(db, **{**args, "idempotency_key": "bad-status"})
+        assert db.scalar(select(FullReportRevision.revision_id).where(
+            FullReportRevision.tenant_id == tenant.tenant_id,
+            FullReportRevision.idempotency_key == "bad-status")) is None
+    monkeypatch.setattr(workflow, "build_full_render_vm_from_report", original_vm_builder)
     reference = []
     original_create = workflow.create_revision
     def capture(*positional, **kwargs):
@@ -100,6 +129,9 @@ def test_migration_backed_full_revision_95(db, data, monkeypatch):
     broken["scope_id"] = scope.id + 100
     cases.append(canonical_payload(broken))
     cases.extend([(row.payload_json + " ", row.payload_sha256), (row.payload_json, "0" * 64)])
+    broken = copy.deepcopy(payload)
+    broken["viewmodel"]["impactModel"]["reconciliationStatus"] = "backend_unreconciled"
+    cases.append(canonical_payload(broken))
     for bad_text, bad_hash in cases:
         nested = db.begin_nested()
         db.execute(text("ALTER TABLE full_report_revisions DISABLE TRIGGER full_revision_immutable"))
