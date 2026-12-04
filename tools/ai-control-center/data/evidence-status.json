@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_builder": {
     "status": "blocked",
-    "detail": "Internal explicit-scope ExecutiveReport builder added; 30 focused SQLite tests passed including a three-finding ITEM/VENDOR/LEDGER v6 projection and inventory exclusion, two scope versions, legacy and Free regression. Complete 95-finding and PostgreSQL integration, independent audit of remaining report fields, provenance and persistence integration remain open; no customer runtime acceptance."
+    "detail": "Isolated PostgreSQL 15: 31 focused tests passed including a synthetic 95-finding Executive/v6 projection, 60243.32 EUR and score 56, existing v6, scope and Free tests. Full field audit, additional exclusions and Validation/Monitoring regressions remain open; headline/rating and proportional potential-saving semantics require review. No persistence integration or customer runtime acceptance."
   },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",

@@ -5,6 +5,41 @@ from app.models import Scan, Tenant, ScanIssueRecord, ScanRunStatus
 from app.services.assessment_scope_service import confirm_scope
 from app.services.executive_report_v2_service import build_revision_executive_report
 from app.services.full_report_render_service import build_full_render_vm_from_report
+from app.services.full_category_projection import standard_checks
+
+
+def test_synthetic_95_findings_full_v6(tenant_factory, scan_factory):
+    info = tenant_factory()
+    scan_factory(tenant_id=info["tenant_id"], scan_id="synthetic-95")
+    required = {"ITEMS_MISSING_CATEGORY", "ITEMS_MISSING_INVENTORY_POSTING", "ITEMS_NEGATIVE_INVENTORY", "ITEMS_WITHOUT_UNIT_COST", "ITEMS_WITHOUT_UNIT_PRICE", "ITEMS_WITHOUT_VENDOR_NO", "VENDORS_MISSING_ADDRESS", "VENDORS_MISSING_BANK_ACCOUNT", "VENDORS_MISSING_CITY", "VENDORS_MISSING_EMAIL", "VENDORS_MISSING_PAYMENT_METHOD", "VENDORS_MISSING_PAYMENT_TERMS", "VENDORS_MISSING_PHONE", "VENDORS_MISSING_POST_CODE", "CUSTOMER_LEDGER_OVERDUE_30", "VENDOR_LEDGER_OVERDUE_30"}
+    catalog = standard_checks()
+    codes = sorted(required) + [c for c in sorted(catalog) if c not in required][:79]
+    # Explicit synthetic amounts: 94 findings at EUR 600.00, one at EUR 3843.32.
+    amounts = [600.00] * 94 + [3843.32]
+    with SessionLocal() as db:
+        tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == info["tenant_id"]))
+        scan = db.scalar(select(Scan).where(Scan.scan_id == "synthetic-95"))
+        tenant.bc_company_id = scan.bc_company_id = "11111111-2222-3333-4444-555555555555"
+        scan.lcy_code = "EUR"
+        db.add(ScanRunStatus(run_id=scan.scan_id, tenant_id=tenant.tenant_id, company_name="Synthetic fixture", environment_name="Test", status="completed", updated_at_utc=scan.generated_at_utc))
+        for code, amount in zip(codes, amounts):
+            db.add(ScanIssueRecord(scan_id=scan.scan_id, code=code, category=catalog[code][0], title=code, severity="medium", affected_count=1, premium_only=False, recommendation_preview="Review", estimated_impact_eur=amount))
+        db.flush()
+        scope = confirm_scope(db, scan, {x: "include" for x in ("system", "finance", "sales", "purchasing", "inventory", "crm", "manufacturing", "service", "jobs", "hr")})
+        scope.score_value = 56
+        db.flush()
+        report = build_revision_executive_report(db, tenant, scan.scan_id, scope.id)
+        vm = build_full_render_vm_from_report(db, tenant, scan, scope, report)
+        assert report.issues_count == 95 and report.data_health_score == 56
+        assert report.estimated_loss_eur == 60243.32
+        assert sum(a.estimated_impact_eur for a in report.business_area_impact) == 60243.32
+        assert required <= {f.code for f in report.all_findings}
+        assert vm["scope"]["findingCount"] == 95
+        assert vm["totalImpactEur"] == 60243.32
+        assert {f["code"] for f in vm["topFindings"] + vm["appendix"]} == set(codes)
+        assert sum(vm["severity"].values()) == 95
+        assert sum(row.count for row in report.severity_distribution) == 95
+        assert {c for p in report.priority_matrix for c in p.finding_codes} == set(codes)
 
 
 def test_revision_builder_passes_v6(tenant_factory, scan_factory):
