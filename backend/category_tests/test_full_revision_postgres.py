@@ -134,13 +134,14 @@ def db():
 
 
 @pytest.fixture
-def data(db):
+def data(db, request):
     now = datetime.now(timezone.utc)
     company = "11111111-2222-3333-4444-555555555555"
-    tenant = Tenant(tenant_id="test-rev", environment_name="test", app_version="test", created_at_utc=now, bc_company_id=company)
+    suffix = "-" + uuid4().hex[:8] if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first")) else ""
+    tenant = Tenant(tenant_id="test-rev" + suffix, environment_name="test", app_version="test", created_at_utc=now, bc_company_id=company)
     db.add(tenant)
     db.flush()
-    scan = Scan(scan_id="test-scan", tenant_id=tenant.tenant_id, scan_type="deep", generated_at_utc=now, data_score=56, checks_count=1, issues_count=0, summary_headline="test", summary_rating="test", bc_company_id=company)
+    scan = Scan(scan_id="test-scan" + suffix, tenant_id=tenant.tenant_id, scan_type="deep", generated_at_utc=now, data_score=56, checks_count=1, issues_count=0, summary_headline="test", summary_rating="test", bc_company_id=company)
     db.add(scan)
     db.flush()
     scope = AssessmentScopeSnapshot(scan_id=scan.scan_id, tenant_id=tenant.tenant_id, version=1, state="confirmed", source="test", score_type="confirmed", score_value=56, supported_modules_count=1, included_modules_count=1, unknown_modules_count=0, unsupported_extensions_json="[]", created_at_utc=now, confirmed_at_utc=now)
@@ -474,6 +475,101 @@ def test_z_retention_revision_insert_before_delete_guard(db, data):
             deleting = pool.submit(deleter)
             writing.result(timeout=12)
             assert deleting.result(timeout=12) == "protected"
+        with Session(engine) as session:
+            assert session.get(FullReportRevision, data["revision_id"]) is not None
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("finish", ["commit", "rollback"])
+def test_retention_waits_for_inflight_revision(db, data, finish):
+    """Prove the row lock wait before releasing the competing transaction."""
+    import time
+    from fastapi import HTTPException
+    from app.services.revision_retention_service import protect_scan_deletion
+    db.flush()
+    db.connection().get_transaction().commit()
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
+    ready, release, checking = threading.Event(), threading.Event(), threading.Event()
+    pids = []
+    def writer():
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '10s'"))
+            insert(session, data)
+            ready.set()
+            assert release.wait(7)
+            session.commit() if finish == "commit" else session.rollback()
+    def deleter():
+        assert ready.wait(5)
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '10s'"))
+            session.execute(text("SET LOCAL lock_timeout = '8s'"))
+            pids.append(session.scalar(text("SELECT pg_backend_pid()")))
+            checking.set()
+            try:
+                protect_scan_deletion(session, data["tenant_id"], [data["scan_id"]])
+                return "allowed"
+            except HTTPException as exc:
+                assert exc.status_code == 409 and exc.detail == "REPORT_REVISION_RETENTION_PROTECTED"
+                return "protected"
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fw, fd = pool.submit(writer), pool.submit(deleter)
+            try:
+                assert checking.wait(5)
+                deadline = time.monotonic() + 5
+                with engine.connect() as observer:
+                    while time.monotonic() < deadline:
+                        if observer.execute(text("SELECT cardinality(pg_blocking_pids(:pid))"), {"pid": pids[0]}).scalar_one() > 0:
+                            break
+                    else:
+                        raise AssertionError("delete preflight did not wait for revision transaction")
+            finally:
+                release.set()
+            fw.result(timeout=12)
+            assert fd.result(timeout=12) == ("protected" if finish == "commit" else "allowed")
+        with Session(engine) as session:
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+            assert (session.get(FullReportRevision, data["revision_id"]) is not None) == (finish == "commit")
+    finally:
+        engine.dispose()
+
+
+def test_retention_lock_first_blocks_revision_until_rollback(db, data):
+    import time
+    from app.services.revision_retention_service import protect_scan_deletion
+    db.flush()
+    db.connection().get_transaction().commit()
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
+    ready = threading.Event()
+    pids = []
+    def writer():
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '10s'"))
+            session.execute(text("SET LOCAL lock_timeout = '8s'"))
+            pids.append(session.scalar(text("SELECT pg_backend_pid()")))
+            ready.set()
+            insert(session, data)
+            session.commit()
+    try:
+        with Session(engine) as deletion:
+            deletion.execute(text("SET LOCAL statement_timeout = '10s'"))
+            protect_scan_deletion(deletion, data["tenant_id"], [data["scan_id"]])
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(writer)
+                try:
+                    assert ready.wait(5)
+                    deadline = time.monotonic() + 5
+                    with engine.connect() as observer:
+                        while time.monotonic() < deadline:
+                            if observer.execute(text("SELECT cardinality(pg_blocking_pids(:pid))"), {"pid": pids[0]}).scalar_one() > 0:
+                                break
+                        else:
+                            raise AssertionError("revision insert did not wait for scan lock")
+                finally:
+                    deletion.rollback()
+                future.result(timeout=12)
         with Session(engine) as session:
             assert session.get(FullReportRevision, data["revision_id"]) is not None
             assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None

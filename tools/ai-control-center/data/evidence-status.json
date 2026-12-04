@@ -11,6 +11,10 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_retention_03a": {
+    "status": "blocked",
+    "detail": "Isolated PostgreSQL 15/Alembic 0043: 33 persistence/retention tests passed, including observed pg_blocking_pids for in-flight revision commit and rollback and scan preflight lock followed by insert and rollback. 23 scan/admin/HTTP tests passed on isolated SQLite. Concurrent actual delete commit, parallel reconciliation and simultaneous deletion/reconciliation HTTP operations remain unverified. No DEV/PROD migration or release."
+  },
   "rev_retention_02": {
     "status": "blocked",
     "detail": "DEV migration gate NO-GO: 23 isolated SQLite HTTP/scan/admin tests passed; Alembic through 0043 and 30 PostgreSQL persistence/retention tests passed; one limited two-session revision-before-delete-guard test passed. Other deletion race orderings and tested backup/restore remain open. No DEV or PROD access or deployment.",
