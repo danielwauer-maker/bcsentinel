@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01a": {
     "status": "blocked",
-    "detail": "Only isolated canonical JSON and SHA-256 integrity primitives implemented; six focused unit tests passed. Revision table, migration, persistence service, concurrency and PostgreSQL migration/archive regressions not implemented or verified. Not ready for integration."
+    "detail": "Revision model and additive migration added; empty isolated PostgreSQL 15 upgrade/downgrade/upgrade passed and six existing integrity unit tests passed. Binding, immutability, uniqueness, populated downgrade and existing archive regression tests remain unverified; persistence service and concurrency remain open. No runtime acceptance."
   },
   "work_items": [
     {
