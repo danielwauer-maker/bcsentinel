@@ -60,6 +60,8 @@ def test_revision_builder_passes_v6(tenant_factory, scan_factory):
         report = build_revision_executive_report(db, tenant, scan.scan_id, scope.id)
         vm = build_full_render_vm_from_report(db, tenant, scan, scope, report)
         assert report.issues_count == 3
+        assert report.headline == report.executive_summary
+        assert report.rating == report.score_status
         assert {f.category for f in report.all_findings} == {"Inventory", "Purchasing", "Finance"}
         assert report.estimated_loss_eur == 60.0
         assert sum(a.estimated_impact_eur for a in report.business_area_impact) == 60.0

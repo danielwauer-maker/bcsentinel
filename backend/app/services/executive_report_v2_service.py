@@ -349,6 +349,10 @@ def build_revision_executive_report(db: Session, tenant: Tenant, scan_id: str, s
     german = language == "de"
     report = report.model_copy(update={
         "score_status": score_status(scope.score_value, language),
+        # A scan-level headline/rating can describe findings outside this scope.
+        # The confirmed summary and score label are bound to this snapshot.
+        "headline": report.executive_summary,
+        "rating": score_status(scope.score_value, language),
         "top_risks": findings[:10],
         "quick_wins": [f for f in findings if f.severity in {"low", "medium"} and f.affected_count > 0][:5],
         "critical_findings": [f for f in findings if f.severity in {"critical", "high"}][:10],

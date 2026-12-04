@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01b_builder": {
     "status": "blocked",
-    "detail": "Isolated PostgreSQL 15: 31 focused tests passed including a synthetic 95-finding Executive/v6 projection, 60243.32 EUR and score 56, existing v6, scope and Free tests. Full field audit, additional exclusions and Validation/Monitoring regressions remain open; headline/rating and proportional potential-saving semantics require review. No persistence integration or customer runtime acceptance."
+    "detail": "Revision headline and rating now derive from confirmed scope. 52 focused SQLite tests passed across builder, legacy Executive, Free, v6, scope, Validation and Monitoring. Field matrix documents unresolved unknown savings representation, full module exclusion and field consistency checks. No persistence integration or customer runtime acceptance."
   },
   "rev_impl_01a": {
     "status": "ready_for_integration_review",
