@@ -13,7 +13,7 @@
   "reviewed_at": "2026-11-19",
   "rev_impl_01a": {
     "status": "blocked",
-    "detail": "Revision model and additive migration added; empty isolated PostgreSQL 15 upgrade/downgrade/upgrade passed and six existing integrity unit tests passed. Binding, immutability, uniqueness, populated downgrade and existing archive regression tests remain unverified; persistence service and concurrency remain open. No runtime acceptance."
+    "detail": "PostgreSQL 15 isolated test run: 12 tests passed for valid insert, invalid bindings, duplicate keys and update/delete/tenant/scan/scope deletion guards; six integrity unit tests passed. Existing retention paths are blocked by revision foreign keys. Populated downgrade, archive preservation, foreign scope binding and service concurrency remain unverified; no persistence service or runtime acceptance."
   },
   "work_items": [
     {
