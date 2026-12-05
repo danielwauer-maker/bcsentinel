@@ -32,11 +32,11 @@ def _deny_if_revision(db, *conditions):
 def protect_scan_deletion(db, tenant_id, scan_ids):
     ids = sorted(set(scan_ids))
     if not ids:
-        return
+        return []
     # Lock parents before checking. PostgreSQL FK key-share locks prevent a
     # concurrent revision insert from passing the check/delete boundary.
-    db.scalars(select(Scan).where(Scan.tenant_id == tenant_id, Scan.scan_id.in_(ids))
-               .order_by(Scan.scan_id).with_for_update()).all()
+    locked = db.scalars(select(Scan).where(Scan.tenant_id == tenant_id, Scan.scan_id.in_(ids))
+                        .order_by(Scan.scan_id).with_for_update()).all()
     _deny_if_revision(db, FullReportRevision.tenant_id == tenant_id,
                       FullReportRevision.scan_id.in_(ids))
     # No approved lifecycle rule permits removing scope snapshots, even auto
@@ -55,6 +55,7 @@ def protect_scan_deletion(db, tenant_id, scan_ids):
         ValidationScopeBinding.tenant_id == tenant_id,
         (ValidationScopeBinding.validation_scan_id.in_(ids) | ValidationScopeBinding.baseline_scan_id.in_(ids))).limit(1)) is not None:
         raise HTTPException(status_code=409, detail="SCAN_EVIDENCE_RETENTION_PROTECTED")
+    return [scan.scan_id for scan in locked]
 
 
 def protect_tenant_deletion(db, tenant_id):

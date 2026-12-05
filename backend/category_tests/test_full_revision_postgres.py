@@ -196,7 +196,7 @@ def db(request):
 def data(db, request):
     now = datetime.now(timezone.utc)
     company = "11111111-2222-3333-4444-555555555555"
-    suffix = "-" + uuid4().hex if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first", "test_z_scope_conflict_has_controlled_real_http_response", "test_z_real_http_delete_waits_for_revision_commit", "test_parallel_requests", "test_z_full_workflow_parallel", "test_z_retention_revision_insert_before_delete_guard", "test_concurrent_unprotected_deletes")) else ""
+    suffix = "-" + uuid4().hex if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first", "test_z_scope_conflict_has_controlled_real_http_response", "test_z_real_http_delete_waits_for_revision_commit", "test_parallel_requests", "test_z_full_workflow_parallel", "test_z_retention_revision_insert_before_delete_guard", "test_concurrent_unprotected_deletes", "test_mixed_reconcile", "test_reconcile_guard_first")) else ""
     tenant = Tenant(tenant_id="test-rev" + suffix, environment_name="test", app_version="test", created_at_utc=now, bc_company_id=company)
     db.add(tenant)
     db.flush()
@@ -347,7 +347,7 @@ def test_scan_delete_with_confirmed_scope_without_revision(db, data, monkeypatch
     assert exc.value.detail == "SCAN_SCOPE_RETENTION_PROTECTED"
 
 
-@pytest.mark.parametrize("operations", [("delete", "delete"), ("reconcile", "delete"), ("reconcile", "reconcile")])
+@pytest.mark.parametrize("operations", [("delete", "delete"), ("reconcile", "delete"), ("delete", "reconcile"), ("reconcile", "reconcile")])
 def test_concurrent_unprotected_deletes(db, data, monkeypatch, operations):
     import time
     from fastapi.testclient import TestClient
@@ -370,11 +370,12 @@ def test_concurrent_unprotected_deletes(db, data, monkeypatch, operations):
     def held_guard(session, tenant_id, scan_ids):
         session.execute(text("SET LOCAL statement_timeout = '10s'"))
         session.execute(text("SET LOCAL lock_timeout = '8s'"))
-        original(session, tenant_id, scan_ids)
+        result = original(session, tenant_id, scan_ids)
         if not locked.is_set():
             first_pid.append(session.scalar(text("SELECT pg_backend_pid()")))
             locked.set()
             assert release.wait(7)
+        return result
     monkeypatch.setattr(retention, "protect_scan_deletion", held_guard)
     engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"])
     def invoke(client, operation):
@@ -401,9 +402,139 @@ def test_concurrent_unprotected_deletes(db, data, monkeypatch, operations):
                     release.set()
                 responses = [first.result(timeout=12), second.result(timeout=12)]
         assert [response.status_code for response in responses] == [200, 200]
+        for index, (response, operation) in enumerate(zip(responses, operations)):
+            if operation == "delete":
+                assert response.json()["status"] == ("deleted" if index == 0 else "not_found")
+            else:
+                assert response.json()["deleted_scan_ids"] == ([scan_id] if index == 0 else [])
         with Session(engine) as session:
             assert session.scalar(select(Scan.id).where(Scan.scan_id == scan_id)) is None
             assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+    finally:
+        release.set()
+        engine.dispose()
+
+
+def test_mixed_reconcile_competition_preserves_all_candidates(db, data, monkeypatch):
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.security.token_hash import hash_api_token
+    from app.services import revision_retention_service as retention
+    token = "race-" + uuid4().hex
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+    tenant.api_token, tenant.api_token_hash = token, hash_api_token(token)
+    candidate_ids = ["candidate-" + uuid4().hex for _ in range(2)]
+    for candidate in candidate_ids:
+        db.add(Scan(scan_id=candidate, tenant_id=data["tenant_id"], scan_type="deep",
+            generated_at_utc=data["created_at_utc"], data_score=56, checks_count=0,
+            issues_count=0, summary_headline="test", summary_rating="test", bc_company_id=data["company_id"]))
+    insert(db, data)
+    db.flush()
+    db.connection().get_transaction().commit()
+    locked, release = threading.Event(), threading.Event()
+    first_pid = []
+    original = retention.protect_scan_deletion
+    def held_guard(session, tenant_id, scan_ids):
+        session.execute(text("SET LOCAL statement_timeout = '10s'"))
+        session.execute(text("SET LOCAL lock_timeout = '8s'"))
+        if not locked.is_set():
+            session.scalars(select(Scan).where(Scan.tenant_id == tenant_id, Scan.scan_id.in_(sorted(scan_ids))).order_by(Scan.scan_id).with_for_update()).all()
+            first_pid.append(session.scalar(text("SELECT pg_backend_pid()")))
+            locked.set()
+            assert release.wait(7)
+        return original(session, tenant_id, scan_ids)
+    monkeypatch.setattr(retention, "protect_scan_deletion", held_guard)
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"])
+    def reconcile(client):
+        return client.post("/scan/reconcile", json={"tenant_id": data["tenant_id"], "scan_ids": []},
+            headers={"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token})
+    try:
+        with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(reconcile, client)
+                assert locked.wait(5)
+                second = pool.submit(reconcile, client)
+                try:
+                    deadline = time.monotonic() + 5
+                    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+                        while time.monotonic() < deadline:
+                            observer.execute(text("SELECT pg_stat_clear_snapshot()"))
+                            if observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND :pid = ANY(pg_blocking_pids(pid))"), {"pid": first_pid[0]}):
+                                break
+                        else:
+                            raise AssertionError("second reconciliation did not wait")
+                finally:
+                    release.set()
+                responses = [first.result(timeout=12), second.result(timeout=12)]
+        assert [(r.status_code, r.json()["detail"]) for r in responses] == [(409, "REPORT_REVISION_RETENTION_PROTECTED")] * 2
+        with Session(engine) as session:
+            assert set(session.scalars(select(Scan.scan_id).where(Scan.tenant_id == data["tenant_id"]))) == set(candidate_ids + [data["scan_id"]])
+            row = session.get(FullReportRevision, data["revision_id"])
+            assert (row.payload_json, row.payload_sha256) == (data["payload_json"], data["payload_sha256"])
+            assert session.get(AssessmentScopeSnapshot, data["scope_snapshot_id"]) is not None
+    finally:
+        release.set()
+        engine.dispose()
+
+
+def test_reconcile_guard_first_then_revision_commit(db, data, monkeypatch):
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.security.token_hash import hash_api_token
+    from app.services import revision_retention_service as retention
+    token = "race-" + uuid4().hex
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+    tenant.api_token, tenant.api_token_hash = token, hash_api_token(token)
+    db.flush()
+    db.connection().get_transaction().commit()
+    locked, release = threading.Event(), threading.Event()
+    first_pid = []
+    original = retention.protect_scan_deletion
+    def held_guard(session, tenant_id, scan_ids):
+        session.execute(text("SET LOCAL statement_timeout = '10s'"))
+        session.execute(text("SET LOCAL lock_timeout = '8s'"))
+        session.scalars(select(Scan).where(Scan.tenant_id == tenant_id, Scan.scan_id.in_(sorted(scan_ids))).order_by(Scan.scan_id).with_for_update()).all()
+        first_pid.append(session.scalar(text("SELECT pg_backend_pid()")))
+        locked.set()
+        assert release.wait(7)
+        return original(session, tenant_id, scan_ids)
+    monkeypatch.setattr(retention, "protect_scan_deletion", held_guard)
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
+    def reconcile(client):
+        return client.post("/scan/reconcile", json={"tenant_id": data["tenant_id"], "scan_ids": []},
+            headers={"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token})
+    def writer():
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '10s'"))
+            session.execute(text("SET LOCAL lock_timeout = '8s'"))
+            insert(session, data)
+            session.commit()
+    try:
+        with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(reconcile, client)
+                assert locked.wait(5)
+                second = pool.submit(writer)
+                try:
+                    deadline = time.monotonic() + 5
+                    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+                        while time.monotonic() < deadline:
+                            observer.execute(text("SELECT pg_stat_clear_snapshot()"))
+                            if observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND :pid = ANY(pg_blocking_pids(pid))"), {"pid": first_pid[0]}):
+                                break
+                        else:
+                            raise AssertionError("revision insert did not wait for reconciliation")
+                finally:
+                    release.set()
+                response = first.result(timeout=12)
+                second.result(timeout=12)
+        assert (response.status_code, response.json()["detail"]) == (409, "SCAN_SCOPE_RETENTION_PROTECTED")
+        with Session(engine) as session:
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+            row = session.get(FullReportRevision, data["revision_id"])
+            assert (row.payload_json, row.payload_sha256) == (data["payload_json"], data["payload_sha256"])
     finally:
         release.set()
         engine.dispose()
@@ -427,9 +558,11 @@ def test_z_scope_conflict_has_controlled_real_http_response(db, data):
 
 
 @pytest.mark.parametrize("operation", ["delete", "reconcile"])
-def test_z_real_http_delete_waits_for_revision_commit(db, data, operation):
+@pytest.mark.parametrize("writer_finish", ["commit", "rollback"])
+def test_z_real_http_delete_waits_for_revision_commit(db, data, operation, writer_finish):
     import time
     from fastapi.testclient import TestClient
+    from app.models import ScanIssueRecord
     from app.main import app
     from app.security.token_hash import hash_api_token
     tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
@@ -447,11 +580,14 @@ def test_z_real_http_delete_waits_for_revision_commit(db, data, operation):
     db.add(ReportAccessGrant(token_hash=sha256(uuid4().bytes).hexdigest(),
         tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"],
         variant="full", created_at_utc=data["created_at_utc"], expires_at_utc=data["created_at_utc"]))
+    db.add(ScanIssueRecord(scan_id=data["scan_id"], code="protected-evidence", category="ITEM",
+        title="protected evidence", severity="medium", affected_count=1, premium_only=False,
+        recommendation_preview="review", estimated_impact_eur=42))
     db.flush()
     def evidence(session):
         return {table: session.execute(text(f"SELECT * FROM {table} WHERE scan_id=:scan ORDER BY id"),
                 {"scan": data["scan_id"]}).all() for table in
-                ("scans", "assessment_scope_snapshots", "report_archives", "report_access_grants")}
+                ("scans", "scan_issues", "assessment_scope_snapshots", "report_archives", "report_access_grants")}
     before = evidence(db)
     db.connection().get_transaction().commit()
     engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
@@ -464,7 +600,10 @@ def test_z_real_http_delete_waits_for_revision_commit(db, data, operation):
             insert(session, data)
             inserted.set()
             assert release.wait(7)
-            session.commit()
+            if writer_finish == "commit":
+                session.commit()
+            else:
+                session.rollback()
     def delete(client):
         headers = {"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token}
         if operation == "reconcile":
@@ -491,9 +630,12 @@ def test_z_real_http_delete_waits_for_revision_commit(db, data, operation):
                 fw.result(timeout=12)
                 response = fd.result(timeout=12)
         assert response.status_code == 409
-        assert response.json()["detail"] == "REPORT_REVISION_RETENTION_PROTECTED"
+        assert response.json()["detail"] == ("REPORT_REVISION_RETENTION_PROTECTED" if writer_finish == "commit" else "SCAN_SCOPE_RETENTION_PROTECTED")
         with Session(engine) as session:
-            assert session.get(FullReportRevision, data["revision_id"]) is not None
+            revision = session.get(FullReportRevision, data["revision_id"])
+            assert (revision is not None) == (writer_finish == "commit")
+            if revision is not None:
+                assert (revision.payload_json, revision.payload_sha256) == (data["payload_json"], data["payload_sha256"])
             assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
             assert session.scalar(select(Scan.id).where(Scan.scan_id == unprotected_id)) is not None
             assert evidence(session) == before

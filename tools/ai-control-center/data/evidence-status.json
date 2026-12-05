@@ -11,6 +11,11 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_concurrency_03": {
+    "status": "blocked",
+    "detail": "Based on 2bf9734: deletion preflight returns locked existing IDs; HTTP responses no longer claim concurrent duplicate deletion. Isolated PostgreSQL 15/Alembic 0043: 48 tests passed without skips, including four HTTP delete/reconciliation race orders, simultaneous protected mixed reconciliations, and revision-first commit/rollback plus guard-first revision commit. Focused SQLite HTTP/scan/admin/legacy/free/full/v6/validation/monitoring regression: 72 passed. Complete evidence coverage of all protected relationship types and guard-first mixed-candidate race remain open. No DEV/PROD access, deployment or customer approval.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
   "rev_concurrency_02": {
     "status": "blocked",
     "detail": "Based on aea7e5d: migration-cycle tests use a separately migrated disposable database and committing concurrency fixtures use unique IDs. Full PostgreSQL 15/Alembic 0043 suite: 43 passed twice on fresh instances and 43 passed in reverse order, no skips. Concurrent HTTP delete/delete, reconcile/delete and overlapping reconcile/reconcile passed for one unprotected candidate; SQLAlchemy warns that the second delete matched zero rows while both responses are HTTP 200. Revision-before-reconcile and mixed candidates returned 409 without partial deletion; reverse ordering and full evidence coverage remain open. No production code, DEV/PROD access, deployment or customer approval.",

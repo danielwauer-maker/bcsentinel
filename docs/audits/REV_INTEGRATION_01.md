@@ -1,5 +1,44 @@
 # REV-INTEGRATION-01 – Integrationsprüfung
 
+## Nachtrag REV-CONCURRENCY-03
+
+Basis `2bf9734640121794b69d55fbf0d7de99d0143de0`. Entscheidung **BLOCKED**:
+Der HTTP-Antwortfehler ist behoben; eine vollständige Evidenzprüfung für alle
+geschützten Beziehungstypen und weitere gemischte Race-Reihenfolgen bleiben offen.
+
+Die zuvor reproduzierten vier Rennen meldeten jeweils doppelt eine Löschung.
+Der Retention-Guard gibt nun die nach `FOR UPDATE` noch vorhandenen Scan-IDs
+zurück. Die Löschendpunkte verwenden nur diese IDs. Die erste Anfrage liefert
+weiterhin HTTP 200/`deleted`, die später eintreffende HTTP 200/`not_found`;
+Reconciliation nennt in `deleted_scan_ids` nur tatsächlich eigene Löschungen.
+Der 409-Schutz bleibt unverändert. Die Antwortstruktur und Statuscodes bleiben
+erhalten, lediglich die bisher falschen Inhalte ändern sich. Die geprüften
+BC-Extension-Reconciliation-Aufrufe prüfen nur den HTTP-Erfolgsstatus.
+
+Die künstlichen Scan-IDs sind pro Test eindeutig. PostgreSQL-Sperrwartezeiten
+wurden über `pg_blocking_pids` beobachtet; die Endzustände wurden aus neuen
+Sessions abgefragt. Für die Guard-zuerst-Tests wird dieselbe sortierte Scan-
+Zeilensperre in einem Test-Wrapper vor dem tatsächlichen Guard gehalten.
+
+| Fall | Nachweis |
+| --- | --- |
+| A | PASS: Zwei HTTP-Löschungen auf einem Scan; erster Commit `deleted`, zweiter `not_found`, beide 200, Scan fehlt. |
+| B | PASS: Beide Reihenfolgen Delete/Reconciliation für einen Kandidaten; erster Commit meldet die ID, zweiter nicht; beide 200, Scan fehlt. |
+| C | PASS für zwei identische überlappende Mengen mit einem geschützten und zwei ungeschützten Scans: beide Anfragen erhalten 409, kein Scan entfernt, Revision und Scope erhalten. Die erste Testsession hält zuvor die sortierten Zeilensperren. |
+| D | PASS für getestete Ordnungen: Revision-Insert zuerst mit Commit oder Rollback, Reconciliation wartet und antwortet 409; Guard zuerst wird wegen Scope 409 abgewiesen, danach committet die Revision. |
+| E | UNSUPPORTED: Revision benötigt einen bestätigten Scope; der bestehende Schutz verhindert Löschung dieses Scans. |
+| F | PARTIELL: Revision-Commit vor Delete führt zu 409; Scan, Test-Finding, Scope, Revision-Payload und -Hash, Archiv und Grant erhalten. Andere Evidenz-Beziehungstypen wurden nicht vollständig befüllt und verglichen. |
+| G | PARTIELL: gemischte Kandidaten bleiben bei Revision-Commit und -Rollback sowie konkurrierenden Reconciliations erhalten. Guard-zuerst mit gemischter Menge und vollständiger Evidenzprüfung ist offen. |
+
+Isoliertes PostgreSQL 15 / Alembic 0043: `pytest -q
+category_tests/test_full_revision_postgres.py category_tests/test_full_revision_integrity.py
+--tb=short` **48 bestanden, 0 fehlgeschlagen, 0 übersprungen**. Isoliertes
+SQLite für `tests/test_retention_http.py tests/test_scans.py tests/test_admin.py
+tests/test_executive_report.py tests/test_revision_executive_builder.py
+tests/test_full_report_render_service.py tests/test_free_health_report.py
+tests/test_validation_scope_v1.py tests/test_monitoring_report_mr1_mr5.py`:
+**72 bestanden**. Kein DEV-/PROD-Zugriff und keine Kundenfreigabe.
+
 ## Nachtrag REV-CONCURRENCY-02
 
 Stand: Änderungen auf Grundlage `aea7e5d5d4a55b4ff37f9042515a5fc8947334b9`;
