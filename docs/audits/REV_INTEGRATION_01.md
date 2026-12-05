@@ -1,5 +1,43 @@
 # REV-INTEGRATION-01 – Integrationsprüfung
 
+## Nachtrag REV-CONCURRENCY-02
+
+Stand: Änderungen auf Grundlage `aea7e5d5d4a55b4ff37f9042515a5fc8947334b9`;
+der diese Änderungen enthaltende Git-Commit ist anhand dieses Dokuments im
+Branch-Verlauf identifizierbar. **Entscheidung: BLOCKED.** Keine Kundenfreigabe.
+
+Die zuvor nachgewiesenen Testisolationsfehler wurden im Testaufbau behoben:
+committende Fixtures verwenden individuelle IDs. Der Migrationszyklus erhält
+eine separate, zufällig benannte Datenbank, die regulär mit Alembic migriert
+und danach entfernt wird. Die sonstigen committeten Fixtures verbleiben nur im
+wegwerfbaren PostgreSQL-Container und werden mit diesem entfernt; es werden
+keine Inhalte einer fremden Datenbank gelöscht.
+
+PostgreSQL 15, Migration `0043_full_report_revisions`: Der Befehl
+`pytest -q category_tests/test_full_revision_postgres.py category_tests/test_full_revision_integrity.py --tb=short`
+ergab zweimal auf jeweils frisch gestarteter Datenbank **43 bestanden, 0
+fehlgeschlagen, 0 übersprungen**. Derselbe Satz bestand anschließend in
+umgekehrter Testreihenfolge mit 43 Tests. Die Tests benutzen den lokalen
+PostgreSQL-Container, nicht DEV oder PROD. Ein zuvor gesondert berichteter
+DEV-Restore/Migrationstest wurde nicht erneut ausgeführt.
+
+| Fall | Nachweis und Grenze |
+| --- | --- |
+| A | PASS für zwei echte HTTP-Löschungen desselben ungeschützten Scans: die zweite Session wartet auf die erste, danach beide Commit/HTTP 200, Scan fehlt. |
+| B | PASS für Reconciliation zuerst, Löschung wartet und committet anschließend; HTTP 200 für beide, Scan fehlt. Die Gegenreihenfolge ist nicht getestet. |
+| C | PASS für zwei überlappende Reconciliations desselben Kandidaten: zweite wartet, beide committen mit HTTP 200, Scan fehlt. Größere Mengen und geschützte Überlappungen sind nicht getestet. |
+| D | PARTIELL: offene Revisions-Transaktion gewinnt vor HTTP-Reconciliation, danach 409 und keine Teillöschung. Reconciliation zuerst und Revisions-Rollback sind nicht vollständig geprüft. |
+| E | UNSUPPORTED als vollständiges Rennen: eine gültige Revision benötigt einen bestätigten Scope; der bestehende Guard schützt Scans mit Scope vor Löschung. Eine künstliche Umgehung wäre vertragswidrig. |
+| F | PARTIELL: Revision committet vor HTTP-Löschung, 409; Scan, Scope, Revision und die im Test angelegten Archiv- und Grant-Zeilen bleiben erhalten. Weitere Evidenztypen wurden nicht vollständig verglichen. |
+| G | PARTIELL: ein geschützter und ein ungeschützter Kandidat bleiben bei konkurrierender Revision und 409-Reconciliation erhalten. Andere Commit-/Rollback-Reihenfolgen sind offen. |
+
+Die Tests beobachten Sperren über `pg_blocking_pids`, verwenden getrennte
+Sessions und begrenzte Timeouts. Bei A–C melden beide HTTP-Aufrufe Erfolg,
+obwohl der zweite Commit laut SQLAlchemy-Warnung keine Scan-Zeile mehr gelöscht
+hat. Die fachliche Aussage des zweiten Erfolgs ist gesondert zu prüfen; dieser
+Lauf ändert keine produktive Fehlerbehandlung. Eine vollständige Gate-Freigabe
+erfordert die noch fehlenden Reihenfolgen und Evidenzvergleiche.
+
 Nachtrag REV-CONCURRENCY-01 auf `e88f358b1dde764df3c6d07aaf6a528761b07bcd`:
 Die vier früher abgewählten Tests bestanden jeweils einzeln auf isoliertem
 PostgreSQL 15 / Alembic 0043. Der vollständige gemeinsame Lauf ohne Ausschlüsse

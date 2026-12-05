@@ -1,6 +1,8 @@
 """Run only against an explicitly supplied disposable PostgreSQL database."""
 import os
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -146,13 +148,34 @@ def test_migration_backed_full_revision_95(db, data, monkeypatch):
 
 
 @pytest.fixture
-def db():
+def db(request):
     url = os.environ.get("REVISION_DISPOSABLE_DATABASE_URL", "")
     if not url.startswith("postgresql+"):
         pytest.skip("explicit disposable PostgreSQL URL required")
     target = make_url(url)
     if target.host not in {"127.0.0.1", "localhost"} or target.database != "revision_test":
         raise RuntimeError("Refusing non-local or non-disposable database")
+    isolated_name = None
+    admin_engine = None
+    if request.node.name == "test_migration_cycle_preserves_archives_and_grants":
+        # The downgrade contract requires a truly empty revision table. Other
+        # concurrency tests intentionally commit, so use a separate database.
+        isolated_name = "revision_test_migration_" + uuid4().hex
+        admin_engine = create_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
+        with admin_engine.connect() as admin:
+            admin.execute(text(f'CREATE DATABASE "{isolated_name}"'))
+        isolated_url = target.set(database=isolated_name).render_as_string(hide_password=False)
+        env = dict(os.environ, DATABASE_URL=isolated_url)
+        try:
+            subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"],
+                           cwd=Path(__file__).resolve().parents[1], env=env,
+                           check=True, capture_output=True, text=True)
+        except BaseException:
+            with admin_engine.connect() as admin:
+                admin.execute(text(f'DROP DATABASE "{isolated_name}"'))
+            admin_engine.dispose()
+            raise
+        url = isolated_url
     engine = create_engine(url)
     connection = engine.connect()
     transaction = connection.begin()
@@ -163,13 +186,17 @@ def db():
         transaction.rollback()
     connection.close()
     engine.dispose()
+    if isolated_name is not None:
+        with admin_engine.connect() as admin:
+            admin.execute(text(f'DROP DATABASE "{isolated_name}"'))
+        admin_engine.dispose()
 
 
 @pytest.fixture
 def data(db, request):
     now = datetime.now(timezone.utc)
     company = "11111111-2222-3333-4444-555555555555"
-    suffix = "-" + uuid4().hex[:8] if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first", "test_z_scope_conflict_has_controlled_real_http_response", "test_z_real_http_delete_waits_for_revision_commit")) else ""
+    suffix = "-" + uuid4().hex if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first", "test_z_scope_conflict_has_controlled_real_http_response", "test_z_real_http_delete_waits_for_revision_commit", "test_parallel_requests", "test_z_full_workflow_parallel", "test_z_retention_revision_insert_before_delete_guard", "test_concurrent_unprotected_deletes")) else ""
     tenant = Tenant(tenant_id="test-rev" + suffix, environment_name="test", app_version="test", created_at_utc=now, bc_company_id=company)
     db.add(tenant)
     db.flush()
@@ -320,6 +347,68 @@ def test_scan_delete_with_confirmed_scope_without_revision(db, data, monkeypatch
     assert exc.value.detail == "SCAN_SCOPE_RETENTION_PROTECTED"
 
 
+@pytest.mark.parametrize("operations", [("delete", "delete"), ("reconcile", "delete"), ("reconcile", "reconcile")])
+def test_concurrent_unprotected_deletes(db, data, monkeypatch, operations):
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.security.token_hash import hash_api_token
+    from app.services import revision_retention_service as retention
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == data["tenant_id"]))
+    token = "race-" + uuid4().hex
+    tenant.api_token = token
+    tenant.api_token_hash = hash_api_token(token)
+    scan_id = "unprotected-" + uuid4().hex
+    db.add(Scan(scan_id=scan_id, tenant_id=data["tenant_id"], scan_type="deep",
+        generated_at_utc=data["created_at_utc"], data_score=56, checks_count=0,
+        issues_count=0, summary_headline="test", summary_rating="test", bc_company_id=data["company_id"]))
+    db.flush()
+    db.connection().get_transaction().commit()
+    locked, release = threading.Event(), threading.Event()
+    first_pid = []
+    original = retention.protect_scan_deletion
+    def held_guard(session, tenant_id, scan_ids):
+        session.execute(text("SET LOCAL statement_timeout = '10s'"))
+        session.execute(text("SET LOCAL lock_timeout = '8s'"))
+        original(session, tenant_id, scan_ids)
+        if not locked.is_set():
+            first_pid.append(session.scalar(text("SELECT pg_backend_pid()")))
+            locked.set()
+            assert release.wait(7)
+    monkeypatch.setattr(retention, "protect_scan_deletion", held_guard)
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"])
+    def invoke(client, operation):
+        headers = {"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token}
+        if operation == "reconcile":
+            return client.post('/scan/reconcile', json={"tenant_id": data["tenant_id"], "scan_ids": [data["scan_id"]]}, headers=headers)
+        return client.delete(f'/scan/{data["tenant_id"]}/{scan_id}', headers=headers)
+    try:
+        with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(invoke, client, operations[0])
+                assert locked.wait(5)
+                second = pool.submit(invoke, client, operations[1])
+                try:
+                    deadline = time.monotonic() + 5
+                    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+                        while time.monotonic() < deadline:
+                            observer.execute(text("SELECT pg_stat_clear_snapshot()"))
+                            if observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND :pid = ANY(pg_blocking_pids(pid))"), {"pid": first_pid[0]}):
+                                break
+                        else:
+                            raise AssertionError("second delete did not wait for the first")
+                finally:
+                    release.set()
+                responses = [first.result(timeout=12), second.result(timeout=12)]
+        assert [response.status_code for response in responses] == [200, 200]
+        with Session(engine) as session:
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == scan_id)) is None
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+    finally:
+        release.set()
+        engine.dispose()
+
+
 def test_z_scope_conflict_has_controlled_real_http_response(db, data):
     from fastapi.testclient import TestClient
     from app.main import app
@@ -337,7 +426,8 @@ def test_z_scope_conflict_has_controlled_real_http_response(db, data):
     assert response.json()["detail"] == "SCAN_SCOPE_RETENTION_PROTECTED"
 
 
-def test_z_real_http_delete_waits_for_revision_commit(db, data):
+@pytest.mark.parametrize("operation", ["delete", "reconcile"])
+def test_z_real_http_delete_waits_for_revision_commit(db, data, operation):
     import time
     from fastapi.testclient import TestClient
     from app.main import app
@@ -346,7 +436,23 @@ def test_z_real_http_delete_waits_for_revision_commit(db, data):
     token = "retention-race-" + uuid4().hex
     tenant.api_token = token
     tenant.api_token_hash = hash_api_token(token)
+    unprotected_id = "candidate-" + uuid4().hex
+    db.add(Scan(scan_id=unprotected_id, tenant_id=data["tenant_id"], scan_type="deep",
+        generated_at_utc=data["created_at_utc"], data_score=56, checks_count=0,
+        issues_count=0, summary_headline="test", summary_rating="test", bc_company_id=data["company_id"]))
+    db.add(ReportArchive(tenant_id=data["tenant_id"], company_id=data["company_id"],
+        scan_id=data["scan_id"], variant="full", contract_version="test",
+        payload_json='{"evidence":true}', sha256=sha256(b'{"evidence":true}').hexdigest(),
+        created_at_utc=data["created_at_utc"]))
+    db.add(ReportAccessGrant(token_hash=sha256(uuid4().bytes).hexdigest(),
+        tenant_id=data["tenant_id"], company_id=data["company_id"], scan_id=data["scan_id"],
+        variant="full", created_at_utc=data["created_at_utc"], expires_at_utc=data["created_at_utc"]))
     db.flush()
+    def evidence(session):
+        return {table: session.execute(text(f"SELECT * FROM {table} WHERE scan_id=:scan ORDER BY id"),
+                {"scan": data["scan_id"]}).all() for table in
+                ("scans", "assessment_scope_snapshots", "report_archives", "report_access_grants")}
+    before = evidence(db)
     db.connection().get_transaction().commit()
     engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
     inserted, release = threading.Event(), threading.Event()
@@ -360,8 +466,10 @@ def test_z_real_http_delete_waits_for_revision_commit(db, data):
             assert release.wait(7)
             session.commit()
     def delete(client):
-        return client.delete(f'/scan/{data["tenant_id"]}/{data["scan_id"]}',
-            headers={"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token})
+        headers = {"X-Tenant-Id": data["tenant_id"], "X-Api-Token": token}
+        if operation == "reconcile":
+            return client.post('/scan/reconcile', json={"tenant_id": data["tenant_id"], "scan_ids": []}, headers=headers)
+        return client.delete(f'/scan/{data["tenant_id"]}/{data["scan_id"]}', headers=headers)
     try:
         with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
             with ThreadPoolExecutor(max_workers=2) as pool:
@@ -387,6 +495,8 @@ def test_z_real_http_delete_waits_for_revision_commit(db, data):
         with Session(engine) as session:
             assert session.get(FullReportRevision, data["revision_id"]) is not None
             assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+            assert session.scalar(select(Scan.id).where(Scan.scan_id == unprotected_id)) is not None
+            assert evidence(session) == before
     finally:
         engine.dispose()
 
