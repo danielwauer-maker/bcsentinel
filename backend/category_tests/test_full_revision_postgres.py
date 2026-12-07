@@ -196,7 +196,7 @@ def db(request):
 def data(db, request):
     now = datetime.now(timezone.utc)
     company = "11111111-2222-3333-4444-555555555555"
-    suffix = "-" + uuid4().hex if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first", "test_z_scope_conflict_has_controlled_real_http_response", "test_z_real_http_delete_waits_for_revision_commit", "test_parallel_requests", "test_z_full_workflow_parallel", "test_z_retention_revision_insert_before_delete_guard", "test_concurrent_unprotected_deletes", "test_mixed_reconcile", "test_reconcile_guard_first")) else ""
+    suffix = "-" + uuid4().hex if request.node.name.startswith(("test_retention_waits_for_inflight_revision", "test_retention_lock_first", "test_z_scope_conflict_has_controlled_real_http_response", "test_z_real_http_delete_waits_for_revision_commit", "test_parallel_requests", "test_z_full_workflow_parallel", "test_z_retention_revision_insert_before_delete_guard", "test_concurrent_unprotected_deletes", "test_mixed_reconcile", "test_reconcile_guard_first", "test_full_evidence_http", "test_mixed_guard_first")) else ""
     tenant = Tenant(tenant_id="test-rev" + suffix, environment_name="test", app_version="test", created_at_utc=now, bc_company_id=company)
     db.add(tenant)
     db.flush()
@@ -410,6 +410,220 @@ def test_concurrent_unprotected_deletes(db, data, monkeypatch, operations):
         with Session(engine) as session:
             assert session.scalar(select(Scan.id).where(Scan.scan_id == scan_id)) is None
             assert session.scalar(select(Scan.id).where(Scan.scan_id == data["scan_id"])) is not None
+    finally:
+        release.set()
+        engine.dispose()
+
+
+def test_full_evidence_http_delete_preserves_all_relations(db, data):
+    import json
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.security.token_hash import hash_api_token
+    from app.models import ScanIssueRecord, ScanExpectationSnapshot, ScanExecutionEvidence, ScanRecordIdentityEvidence, ScanRunStatus
+    from app.exception_snapshot_models import ScanExceptionSnapshot, ScanExceptionSnapshotCapture
+    from app.assessment_scope_models import AssessmentScopeModule, ValidationScopeBinding
+    from app.services.source_record_evidence_contract import SourceRecordEvidenceV1, canonical_record_evidence
+    from app.services.verified_record_evidence_reader import read_verified_record_membership
+
+    tenant_id, scan_id, company, now = (data[k] for k in ("tenant_id", "scan_id", "company_id", "created_at_utc"))
+    token = "race-" + uuid4().hex
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == tenant_id))
+    tenant.api_token, tenant.api_token_hash = token, hash_api_token(token)
+    db.scalar(select(Scan).where(Scan.scan_id == scan_id)).lcy_code = "EUR"
+    expectation = json.dumps({"schema_version": "bc-scan-expectation-v2", "scan_id": scan_id,
+        "tenant_id": tenant_id, "company_id": company, "environment": "test", "currency": "EUR",
+        "exception_scope": [], "checks": [{"code": "CUSTOMERS_DUPLICATE_VAT", "enabled": True, "module": "CUSTOMER"}]})
+    execution = json.dumps({"schema_version": "bc-check-execution-partial-v1", "checks": [
+        {"code": "CUSTOMERS_DUPLICATE_VAT", "status": "FINDINGS", "finding_count": 1, "observed_at_utc": now.isoformat()}]})
+    record_payload, record_hash = canonical_record_evidence(SourceRecordEvidenceV1.model_validate({
+        "schema_version": "bc-record-evidence-v1", "tenant_id": tenant_id, "scan_id": scan_id,
+        "company_id": company, "check_code": "CUSTOMERS_DUPLICATE_VAT", "observed_at_utc": now.isoformat(),
+        "completed": True, "affected_records_count": 2,
+        "records": [{"table_id": 18, "record_system_id": str(uuid4())} for _ in range(2)]}))
+    validation_id = "validation-" + uuid4().hex
+    baseline_id = "baseline-" + uuid4().hex
+    for related_id in (validation_id, baseline_id):
+        db.add(Scan(scan_id=related_id, tenant_id=tenant_id, scan_type="deep", generated_at_utc=now,
+            data_score=56, checks_count=0, issues_count=0, summary_headline="test", summary_rating="test", bc_company_id=company))
+    db.flush()
+    other_scope = AssessmentScopeSnapshot(scan_id=baseline_id, tenant_id=tenant_id, version=1,
+        state="confirmed", source="test", score_type="confirmed", score_value=56,
+        supported_modules_count=1, included_modules_count=1, unknown_modules_count=0,
+        unsupported_extensions_json="[]", created_at_utc=now, confirmed_at_utc=now)
+    db.add(other_scope)
+    db.flush()
+    db.add_all([
+        AssessmentScopeModule(snapshot_id=data["scope_snapshot_id"], module_code="finance", display_name="Finance",
+            support_status="supported", detection_status="active", decision="include", included_in_score=1,
+            confidence=1.0, detection_reason="synthetic", module_score=56),
+        ValidationScopeBinding(tenant_id=tenant_id, baseline_scan_id=scan_id, validation_scan_id=validation_id,
+            scope_snapshot_id=data["scope_snapshot_id"], scope_version=1, bound_at_utc=now),
+        ValidationScopeBinding(tenant_id=tenant_id, baseline_scan_id=baseline_id, validation_scan_id=scan_id,
+            scope_snapshot_id=other_scope.id, scope_version=1, bound_at_utc=now),
+        ScanIssueRecord(scan_id=scan_id, code="CUSTOMERS_DUPLICATE_VAT", category="CUSTOMER",
+            title="synthetic", severity="medium", affected_count=2, premium_only=False,
+            recommendation_preview="review", estimated_impact_eur=42),
+        ScanExpectationSnapshot(scan_id=scan_id, tenant_id=tenant_id, company_id=company,
+            payload_json=expectation, payload_sha256=sha256(expectation.encode()).hexdigest(), created_at_utc=now),
+        ScanExecutionEvidence(scan_id=scan_id, tenant_id=tenant_id, company_id=company,
+            schema_version="bc-check-execution-partial-v1", payload_json=execution, payload_sha256=sha256(execution.encode()).hexdigest(),
+            sync_sha256=sha256(b"sync").hexdigest(), created_at_utc=now),
+        ScanRunStatus(run_id=scan_id, tenant_id=tenant_id, status="completed", created_at_utc=now,
+            updated_at_utc=now, started_at_utc=now, result_persisted_at_utc=now, completed_at_utc=now),
+        ScanExceptionSnapshotCapture(scan_id=scan_id, tenant_id=tenant_id, company_id=company,
+            exception_count=1, captured_at_utc=now),
+        ScanExceptionSnapshot(scan_id=scan_id, tenant_id=tenant_id, company_id=company,
+            source_exception_entry_no=1, table_id=18, issue_code="CUSTOMERS_DUPLICATE_VAT",
+            reason="synthetic", captured_at_utc=now),
+        ReportArchive(tenant_id=tenant_id, company_id=company, scan_id=scan_id, variant="full",
+            contract_version="test", payload_json="{}", sha256=sha256(b"{}").hexdigest(), created_at_utc=now),
+        ReportAccessGrant(token_hash=sha256(uuid4().bytes).hexdigest(), tenant_id=tenant_id,
+            company_id=company, scan_id=scan_id, variant="full", created_at_utc=now, expires_at_utc=now),
+    ])
+    db.flush()
+    db.add(ScanRecordIdentityEvidence(scan_id=scan_id, tenant_id=tenant_id, company_id=company,
+        check_code="CUSTOMERS_DUPLICATE_VAT", schema_version="bc-record-evidence-v1",
+        payload_json=record_payload, payload_sha256=record_hash, created_at_utc=now))
+    data["payload_sha256"] = sha256(data["payload_json"].encode()).hexdigest()
+    insert(db, data)
+    db.flush()
+    assert read_verified_record_membership(db, tenant_id, scan_id) is not None
+    tables = ("scans", "scan_run_statuses", "assessment_scope_snapshots", "full_report_revisions", "report_archives",
+        "report_access_grants", "scan_expectation_snapshots", "scan_execution_evidence",
+        "scan_record_identity_evidence", "scan_exception_snapshots", "scan_exception_snapshot_captures",
+        "validation_scope_bindings")
+    def snapshot(session):
+        result = {table: session.execute(text(f"SELECT * FROM {table} WHERE tenant_id=:tenant ORDER BY 1"), {"tenant": tenant_id}).all() for table in tables}
+        result["scan_issues"] = session.execute(text("SELECT * FROM scan_issues WHERE scan_id=:scan ORDER BY id"), {"scan": scan_id}).all()
+        result["assessment_scope_modules"] = session.execute(text("SELECT m.* FROM assessment_scope_modules m JOIN assessment_scope_snapshots s ON s.id=m.snapshot_id WHERE s.tenant_id=:tenant ORDER BY m.id"), {"tenant": tenant_id}).all()
+        return result
+    before = snapshot(db)
+    assert all(before.values())
+    assert len(before["validation_scope_bindings"]) == 2
+    db.connection().get_transaction().commit()
+    with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
+        response = client.delete(f"/scan/{tenant_id}/{scan_id}", headers={"X-Tenant-Id": tenant_id, "X-Api-Token": token})
+    assert (response.status_code, response.json()["detail"]) == (409, "REPORT_REVISION_RETENTION_PROTECTED")
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"])
+    try:
+        with Session(engine) as session:
+            assert snapshot(session) == before
+            assert read_verified_record_membership(session, tenant_id, scan_id) is not None
+            row = session.get(FullReportRevision, data["revision_id"])
+            assert row.payload_sha256 == sha256(row.payload_json.encode()).hexdigest() == data["payload_sha256"]
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("writer_finish", ["commit", "rollback"])
+def test_mixed_guard_first_with_concurrent_revision(db, data, monkeypatch, writer_finish):
+    import time
+    from fastapi.testclient import TestClient
+    from app.models import ScanIssueRecord
+    from app.assessment_scope_models import AssessmentScopeModule
+    from app.main import app
+    from app.security.token_hash import hash_api_token
+    from app.services import revision_retention_service as retention
+
+    tenant_id, scan_id, company, now = (data[k] for k in ("tenant_id", "scan_id", "company_id", "created_at_utc"))
+    token = "race-" + uuid4().hex
+    tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == tenant_id))
+    tenant.api_token, tenant.api_token_hash = token, hash_api_token(token)
+    candidate_ids = ["candidate-" + uuid4().hex for _ in range(2)]
+    for candidate in candidate_ids:
+        db.add(Scan(scan_id=candidate, tenant_id=tenant_id, scan_type="deep", generated_at_utc=now,
+            data_score=56, checks_count=0, issues_count=0, summary_headline="test", summary_rating="test", bc_company_id=company))
+    db.add_all([
+        ScanIssueRecord(scan_id=scan_id, code="protected-evidence", category="ITEM", title="synthetic",
+            severity="medium", affected_count=1, premium_only=False, recommendation_preview="review", estimated_impact_eur=42),
+        AssessmentScopeModule(snapshot_id=data["scope_snapshot_id"], module_code="finance", display_name="Finance",
+            support_status="supported", detection_status="active", decision="include", included_in_score=1,
+            confidence=1.0, detection_reason="synthetic", module_score=56),
+        ReportArchive(tenant_id=tenant_id, company_id=company, scan_id=scan_id, variant="full", contract_version="test",
+            payload_json="{}", sha256=sha256(b"{}").hexdigest(), created_at_utc=now),
+        ReportAccessGrant(token_hash=sha256(uuid4().bytes).hexdigest(), tenant_id=tenant_id, company_id=company,
+            scan_id=scan_id, variant="full", created_at_utc=now, expires_at_utc=now),
+    ])
+    data["payload_sha256"] = sha256(data["payload_json"].encode()).hexdigest()
+    insert(db, data)
+    db.flush()
+    def snapshot(session):
+        result = {table: session.execute(text(f"SELECT * FROM {table} WHERE tenant_id=:tenant ORDER BY 1"), {"tenant": tenant_id}).all()
+                  for table in ("scans", "assessment_scope_snapshots", "full_report_revisions", "report_archives", "report_access_grants")}
+        result["scan_issues"] = session.execute(text("SELECT * FROM scan_issues WHERE scan_id=:scan ORDER BY id"), {"scan": scan_id}).all()
+        result["assessment_scope_modules"] = session.execute(text("SELECT m.* FROM assessment_scope_modules m JOIN assessment_scope_snapshots s ON s.id=m.snapshot_id WHERE s.tenant_id=:tenant ORDER BY m.id"), {"tenant": tenant_id}).all()
+        return result
+    before = snapshot(db)
+    db.connection().get_transaction().commit()
+    waiting, release = threading.Event(), threading.Event()
+    first_pid = []
+    original_guard = retention.protect_scan_deletion
+    def instrumented_guard(session, guard_tenant, scan_ids):
+        session.execute(text("SET LOCAL statement_timeout = '10s'"))
+        session.execute(text("SET LOCAL lock_timeout = '8s'"))
+        original_scalars = session.scalars
+        def instrumented_scalars(statement, *args, **kwargs):
+            result = original_scalars(statement, *args, **kwargs)
+            if not waiting.is_set() and "FOR UPDATE" in str(statement):
+                first_pid.append(session.scalar(text("SELECT pg_backend_pid()")))
+                waiting.set()
+                assert release.wait(7)
+            return result
+        session.scalars = instrumented_scalars
+        try:
+            return original_guard(session, guard_tenant, scan_ids)
+        finally:
+            session.scalars = original_scalars
+    monkeypatch.setattr(retention, "protect_scan_deletion", instrumented_guard)
+    engine = create_engine(os.environ["REVISION_DISPOSABLE_DATABASE_URL"], pool_size=4)
+    new_revision = {**data, "revision_id": str(uuid4()), "idempotency_key": "second-key"}
+    def reconcile(client):
+        return client.post("/scan/reconcile", json={"tenant_id": tenant_id, "scan_ids": []},
+            headers={"X-Tenant-Id": tenant_id, "X-Api-Token": token})
+    def writer():
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '10s'"))
+            session.execute(text("SET LOCAL lock_timeout = '8s'"))
+            insert(session, new_revision)
+            if writer_finish == "commit":
+                session.commit()
+            else:
+                session.rollback()
+    try:
+        with TestClient(app, headers={"X-Forwarded-Proto": "https"}) as client:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(reconcile, client)
+                assert waiting.wait(5)
+                second = pool.submit(writer)
+                try:
+                    deadline = time.monotonic() + 5
+                    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+                        while time.monotonic() < deadline:
+                            observer.execute(text("SELECT pg_stat_clear_snapshot()"))
+                            if observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND :pid = ANY(pg_blocking_pids(pid))"), {"pid": first_pid[0]}):
+                                break
+                        else:
+                            raise AssertionError("revision insert did not wait for reconciliation's guard lock")
+                finally:
+                    release.set()
+                response = first.result(timeout=12)
+                second.result(timeout=12)
+        assert (response.status_code, response.json()["detail"]) == (409, "REPORT_REVISION_RETENTION_PROTECTED")
+        with Session(engine) as session:
+            after = snapshot(session)
+            assert after["scans"] == before["scans"]
+            assert after["assessment_scope_snapshots"] == before["assessment_scope_snapshots"]
+            for table in ("report_archives", "report_access_grants", "scan_issues", "assessment_scope_modules"):
+                assert before[table] and after[table] == before[table]
+            assert set(candidate_ids + [scan_id]) == set(session.scalars(select(Scan.scan_id).where(Scan.tenant_id == tenant_id)))
+            row = session.get(FullReportRevision, data["revision_id"])
+            assert (row.payload_json, row.payload_sha256) == (data["payload_json"], data["payload_sha256"])
+            assert (session.get(FullReportRevision, new_revision["revision_id"]) is not None) == (writer_finish == "commit")
+            assert len(after["full_report_revisions"]) == 1 + (writer_finish == "commit")
+            assert all(original in after["full_report_revisions"] for original in before["full_report_revisions"])
+            assert session.scalar(text("SELECT count(*) FROM full_report_revisions r LEFT JOIN scans s ON s.scan_id=r.scan_id WHERE s.scan_id IS NULL")) == 0
+            assert session.scalar(text("SELECT count(*) FROM pg_trigger WHERE tgrelid='full_report_revisions'::regclass AND tgname IN ('full_revision_binding','full_revision_immutable') AND tgenabled='O'")) == 2
     finally:
         release.set()
         engine.dispose()

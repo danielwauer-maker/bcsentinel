@@ -11,6 +11,11 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_concurrency_04": {
+    "status": "ready_for_controlled_dev_integration_review",
+    "detail": "Based on 1b480e0: isolated PostgreSQL 15/Alembic 0043 full suite passed twice, 51 tests each, zero skips; second database freshly migrated. HTTP 409 preserves all populated scan, scope, revision, archive, grant, execution, identity, exception and validation evidence. Guard-first mixed reconciliation tested with observed blocking and concurrent revision commit and rollback. E unsupported by confirmed-scope protection. No customer or production release; provenance, retention and renderer approvals remain separate.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
   "rev_concurrency_03": {
     "status": "blocked",
     "detail": "Based on 2bf9734: deletion preflight returns locked existing IDs; HTTP responses no longer claim concurrent duplicate deletion. Isolated PostgreSQL 15/Alembic 0043: 48 tests passed without skips, including four HTTP delete/reconciliation race orders, simultaneous protected mixed reconciliations, and revision-first commit/rollback plus guard-first revision commit. Focused SQLite HTTP/scan/admin/legacy/free/full/v6/validation/monitoring regression: 72 passed. Complete evidence coverage of all protected relationship types and guard-first mixed-candidate race remain open. No DEV/PROD access, deployment or customer approval.",

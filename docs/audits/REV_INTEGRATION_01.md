@@ -1,5 +1,23 @@
 # REV-INTEGRATION-01 – Integrationsprüfung
 
+## REV-CONCURRENCY-04 – abschließender technischer Nachweis
+
+Basis `1b480e0463b375c1f7a6b2dd12555d3702efe2ca`. **READY FOR CONTROLLED DEV INTEGRATION REVIEW**; keine Kunden- oder Produktionsfreigabe. Frühere BLOCKED-Bewertungen unten sind historische Prüfstände. Katalogherkunft, historische Provenienz, Retention-/Löschfreigabe und UI/PDF bleiben gesonderte Freigabepunkte.
+
+PostgreSQL 15, Alembic `0043_full_report_revisions`: zweimal `pytest -q category_tests/test_full_revision_postgres.py category_tests/test_full_revision_integrity.py --tb=short`, der zweite Lauf auf einer frisch migrierten wegwerfbaren Datenbank: jeweils **51 bestanden, 0 Fehler, 0 Skips**.
+
+| Fall | Ergebnis |
+| --- | --- |
+| A | PASS: konkurrierende Löschungen eines ungeschützten Scans. |
+| B | PASS: Reconciliation und Löschung in beiden getesteten Reihenfolgen. |
+| C | PASS: konkurrierende Reconciliations mit überlappenden geschützten und ungeschützten Kandidaten; keine Teillöschung. |
+| D | PASS: Revision vor Reconciliation mit Commit und Rollback sowie Guard zuerst. |
+| E | UNSUPPORTED: Eine gültige Revision setzt einen bestätigten Scope voraus, der die Scan-Löschung verhindert. |
+| F | PASS: HTTP 409 und identischer Datenbestand in unabhängiger Session; synthetische Record-Identity-Evidence besteht den vorhandenen fachlichen Verifizierer. |
+| G | PASS: Guard sperrt A, B und C; konkurrierende Revision wartet nachweisbar auf PostgreSQL-Sperre; Guard verweigert und rollt zurück; Revision committet oder rollt zurück. A, B, C und die vorhandene Evidenz bleiben erhalten. |
+
+Fall F vergleicht einzeln Scan, Findings, Scope-Snapshot und Module, Revision inklusive Payload und SHA-256, ReportArchive, ReportAccessGrant, ScanExpectationSnapshot, ScanExecutionEvidence, ScanRecordIdentityEvidence, ScanExceptionSnapshot, ScanExceptionSnapshotCapture sowie ValidationScopeBinding für Baseline- und Validation-Bezug. Scanstatus und zugehörige Scans werden ebenfalls verglichen. Alle Daten sind synthetisch; Trigger und Constraints bleiben aktiv.
+
 ## Nachtrag REV-CONCURRENCY-03
 
 Basis `2bf9734640121794b69d55fbf0d7de99d0143de0`. Entscheidung **BLOCKED**:
