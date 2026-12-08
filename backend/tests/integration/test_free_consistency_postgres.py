@@ -51,14 +51,20 @@ def test_postgres_cli_readonly_gate():
         assert not conn.scalar(text("SELECT has_schema_privilege(current_user,'public','CREATE')"))
         assert not conn.scalar(text("SELECT has_database_privilege(current_user,current_database(),'TEMP')"))
         assert conn.scalar(text("SELECT count(*) FROM information_schema.role_usage_grants WHERE grantee=current_user AND object_type='SEQUENCE'")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'pg_%' AND pg_has_role(current_user, oid, 'MEMBER')")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m') AND (has_table_privilege(current_user,c.oid,'INSERT') OR has_table_privilege(current_user,c.oid,'UPDATE') OR has_table_privilege(current_user,c.oid,'DELETE'))")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S' AND (has_sequence_privilege(current_user,c.oid,'USAGE') OR has_sequence_privilege(current_user,c.oid,'UPDATE'))")) == 0
     for sql in ('INSERT INTO scans DEFAULT VALUES', 'UPDATE scans SET data_score=0', 'DELETE FROM scans', 'CREATE TABLE denied(id int)'):
         with restricted.connect() as conn, pytest.raises(DBAPIError):
             conn.execute(text(sql))
     def cli(tenant='audit-test', company='company'):
         env = dict(os.environ, AUDIT_DATABASE_URL=restricted_url.render_as_string(hide_password=False))
         return subprocess.run([sys.executable, str(SCRIPT), '--scan-id','audit-test-scan','--tenant-id',tenant,'--company-id',company], env=env, capture_output=True, text=True, timeout=15)
+    tables = ('scans', 'tenants', 'scan_issues', 'scan_expectation_snapshots', 'scan_execution_evidence', 'assessment_scope_snapshots', 'assessment_scope_modules')
+    def snapshot(conn):
+        return {table: conn.execute(text('SELECT * FROM ' + table + ' ORDER BY 1')).all() for table in tables}
     with engine.connect() as conn:
-        before = conn.execute(text('SELECT * FROM scans')).all(), conn.execute(text('SELECT * FROM scan_issues')).all(), conn.execute(text('SELECT * FROM scan_expectation_snapshots')).all()
+        before = snapshot(conn)
     result = cli()
     assert result.returncode == 0
     data = json.loads(result.stdout)
@@ -66,7 +72,7 @@ def test_postgres_cli_readonly_gate():
     assert data['checks']['observed']['status'] == 'UNKNOWN' and data['scope']['status'] == 'UNKNOWN'
     assert cli(tenant='wrong').returncode == 1 and cli(company='wrong').returncode == 1
     with engine.connect() as conn:
-        assert before == (conn.execute(text('SELECT * FROM scans')).all(), conn.execute(text('SELECT * FROM scan_issues')).all(), conn.execute(text('SELECT * FROM scan_expectation_snapshots')).all())
+        assert before == snapshot(conn)
     with engine.begin() as conn:
         conn.execute(text('REVOKE SELECT ON scan_issues FROM audit_test'))
     denied = cli()
