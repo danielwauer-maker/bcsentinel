@@ -28,8 +28,9 @@ def test_postgres_cli_readonly_gate():
         conn.execute(text("CREATE ROLE audit_test LOGIN PASSWORD 'test-only-password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS"))
         conn.execute(text('REVOKE CREATE ON SCHEMA public FROM PUBLIC'))
         conn.execute(text('REVOKE TEMP ON DATABASE revision_test FROM PUBLIC'))
+        conn.execute(text('REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC'))
         conn.execute(text('GRANT USAGE ON SCHEMA public TO audit_test'))
-        conn.execute(text('GRANT SELECT ON scans,tenants,scan_issues,scan_expectation_snapshots,scan_execution_evidence,assessment_scope_snapshots,assessment_scope_modules TO audit_test'))
+        conn.execute(text('GRANT SELECT ON alembic_version,scans,tenants,scan_issues,scan_expectation_snapshots,scan_execution_evidence,assessment_scope_snapshots,assessment_scope_modules TO audit_test'))
     now = datetime.now(timezone.utc)
     with Session(engine) as session:
         session.add(Tenant(tenant_id='audit-test', environment_name='test', app_version='test', created_at_utc=now, bc_company_id='company'))
@@ -40,8 +41,18 @@ def test_postgres_cli_readonly_gate():
         session.flush()
         session.execute(text("INSERT INTO scan_expectation_snapshots(scan_id,tenant_id,company_id,payload_json,payload_sha256,created_at_utc) VALUES ('audit-test-scan','audit-test','company','{}',repeat('0',64),:now)"), {'now':now})
         session.commit()
+    # Test-only RLS policy is evaluated by PostgreSQL in the actual CLI
+    # connection. A successful lookup proves both user and transaction mode.
+    with engine.begin() as conn:
+        conn.execute(text('ALTER TABLE scans ENABLE ROW LEVEL SECURITY'))
+        conn.execute(text("CREATE POLICY audit_observation ON scans FOR SELECT TO audit_test USING (current_user = 'audit_test' AND current_setting('transaction_read_only') = 'on')"))
     restricted_url = url.set(username='audit_test', password='test-only-password')
     restricted = create_engine(restricted_url, connect_args={'options':'-c default_transaction_read_only=on -c statement_timeout=5000'})
+    unrestricted_transaction = create_engine(restricted_url)
+    with unrestricted_transaction.connect() as conn:
+        assert conn.scalar(text('SHOW transaction_read_only')) == 'off'
+        assert conn.scalar(text('SELECT count(*) FROM scans')) == 0
+    unrestricted_transaction.dispose()
     with restricted.connect() as conn:
         assert conn.scalar(text('SHOW transaction_read_only')) == 'on'
         assert conn.scalar(text('SHOW statement_timeout')) == '5s'
@@ -67,6 +78,11 @@ def test_postgres_cli_readonly_gate():
         before = snapshot(conn)
     result = cli()
     assert result.returncode == 0
+    env = dict(os.environ, AUDIT_DATABASE_URL=restricted_url.render_as_string(hide_password=False))
+    preflight = subprocess.run([sys.executable, str(SCRIPT.with_name('free_consistency_01_preflight.py')), '--database','revision_test', '--scan-id','audit-test-scan','--tenant-id','audit-test','--company-id','company'], env=env, capture_output=True, text=True, timeout=15)
+    assert preflight.returncode == 0, preflight.stderr
+    bad_preflight = subprocess.run([sys.executable, str(SCRIPT.with_name('free_consistency_01_preflight.py')), '--database','revision_test', '--scan-id','audit-test-scan','--tenant-id','audit-test','--company-id','wrong'], env=env, capture_output=True, text=True, timeout=15)
+    assert bad_preflight.returncode == 1 and not bad_preflight.stdout
     data = json.loads(result.stdout)
     assert data['finding_count'] == 1 and data['checks']['expected']['status'] == 'FAIL'
     assert data['checks']['observed']['status'] == 'UNKNOWN' and data['scope']['status'] == 'UNKNOWN'
