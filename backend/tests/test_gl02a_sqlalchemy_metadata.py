@@ -39,7 +39,14 @@ def _unique_constraint_names(table_name: str) -> set[str]:
 def test_gl02a_metadata_defaults_and_names_are_valid():
     # Integrated v6 report, auth and archive migrations expand the mapped schema.
     # Keep an explicit reviewed count; all table metadata is validated below.
-    assert len(Base.metadata.tables) == 56
+    assert len(Base.metadata.tables) == 57
+    assert "full_report_revisions" in Base.metadata.tables
+    assert {
+        "revision_id", "tenant_id", "company_id", "scan_id", "scope_snapshot_id",
+        "scope_version", "calculation_version", "catalog_version", "catalog_sha256",
+        "contract_version", "payload_json", "payload_sha256", "created_at_utc",
+        "created_by", "idempotency_key", "request_fingerprint",
+    } == set(Base.metadata.tables["full_report_revisions"].columns.keys())
     assert "pilot_enrollments" in Base.metadata.tables
     assert "pilot_enrollment_audit" in Base.metadata.tables
     assert "scan_record_identity_evidence" in Base.metadata.tables
