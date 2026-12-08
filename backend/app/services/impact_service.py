@@ -342,6 +342,17 @@ def get_impact_definition(db, issue_code: str) -> ImpactDefinition:
     return _fallback_definition(normalized)
 
 
+def get_impact_source(db, issue_code: str) -> str:
+    """Report the same precedence used by get_impact_definition."""
+    normalized = _normalize_code(issue_code)
+    row = db.get(IssueImpactConfig, normalized)
+    if row is not None and bool(row.is_active):
+        return 'CUSTOM'
+    if normalized in EXPLICIT_ISSUE_IMPACTS:
+        return 'EXPLICIT_DEFAULT'
+    return 'FALLBACK'
+
+
 def _calculate_issue_impact_amount(
     definition: ImpactDefinition,
     affected_count: int,

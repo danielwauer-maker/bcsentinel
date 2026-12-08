@@ -12,6 +12,7 @@ from app.models import (
     AdminAuditEvent,
     CheckTranslation,
     ImpactSettingsConfig,
+    IssueImpactConfig,
     Partner,
     PartnerReferral,
     Scan,
@@ -20,7 +21,7 @@ from app.models import (
     TenantProductEntitlement,
     TenantScanCredit,
 )
-from app.services.impact_service import calculate_issue_impact, calculate_scan_commercials
+from app.services.impact_service import calculate_issue_impact, calculate_scan_commercials, get_impact_source, get_impact_definition
 from app.services.product_license_service import build_license_snapshot
 
 
@@ -91,6 +92,47 @@ def test_admin_issue_cost_page_lists_estimated_loss_issue_inputs(client):
     assert "CUSTOMERS_MISSING_CITY" in response.text
     assert "minutes_per_occurrence" in response.text
     assert "frequency_per_year" in response.text
+
+
+def test_admin_catalog_includes_fallbacks_without_creating_overrides(client):
+    codes = ('GL_ENTRIES_MISSING_DIM1', 'GL_ENTRIES_MISSING_DIM2', 'GL_ENTRIES_MISSING_BOTH_DIMS')
+    with SessionLocal() as db:
+        assert all(db.get(IssueImpactConfig, code) is None for code in codes)
+    response = client.get('/admin/config/issue-costs', headers=_admin_auth_header())
+    assert response.status_code == 200
+    assert all(code in response.text for code in codes)
+    assert 'FALLBACK' in response.text
+    with SessionLocal() as db:
+        assert all(db.get(IssueImpactConfig, code) is None for code in codes)
+
+
+def test_impact_source_respects_active_and_inactive_overrides(client):
+    code = 'GL_ENTRIES_MISSING_DIM1'
+    with SessionLocal() as db:
+        assert get_impact_source(db, code) == 'FALLBACK'
+        assert get_impact_source(db, 'CUSTOMERS_MISSING_ADDRESS') == 'CUSTOM'
+        explicit = db.get(IssueImpactConfig, 'CUSTOMERS_MISSING_ADDRESS')
+        explicit.is_active = False
+        db.add(IssueImpactConfig(code=code, title='override', minutes_per_occurrence=9, probability=0.5, frequency_per_year=3, is_active=True))
+        db.commit()
+        assert get_impact_source(db, 'CUSTOMERS_MISSING_ADDRESS') == 'EXPLICIT_DEFAULT'
+        assert get_impact_source(db, code) == 'CUSTOM'
+        assert get_impact_definition(db, code).minutes_per_occurrence == 9
+        db.get(IssueImpactConfig, code).is_active = False
+        db.commit()
+        assert get_impact_source(db, code) == 'FALLBACK'
+        assert get_impact_definition(db, code).minutes_per_occurrence == 5
+
+
+def test_admin_creates_fallback_override_via_existing_api(client):
+    code = 'GL_ENTRIES_MISSING_DIM1'
+    response = client.post('/admin/config/issue-costs/' + code, headers=_admin_auth_header(),
+        data={**_admin_csrf(client), 'title': 'GL dimension', 'minutes_per_occurrence': '7',
+              'probability': '0.5', 'frequency_per_year': '4', 'is_active': 'on'}, follow_redirects=False)
+    assert response.status_code == 303
+    with SessionLocal() as db:
+        assert get_impact_source(db, code) == 'CUSTOM'
+        assert get_impact_definition(db, code).minutes_per_occurrence == 7
 
 
 def test_admin_issue_cost_updates_change_estimated_loss_inputs(client):
