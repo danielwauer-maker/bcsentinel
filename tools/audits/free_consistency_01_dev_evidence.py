@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only aggregate audit. Set AUDIT_DATABASE_URL to a read-only PostgreSQL role."""
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -11,8 +12,8 @@ REQUIRED = {
     'scans': {'scan_id', 'tenant_id', 'bc_company_id', 'data_score', 'purchasing_score', 'checks_count', 'issues_count', 'estimated_loss_eur', 'lcy_code'},
     'tenants': {'tenant_id', 'bc_company_id'},
     'scan_issues': {'scan_id', 'severity', 'category'},
-    'scan_expectation_snapshots': {'scan_id', 'tenant_id', 'company_id', 'payload_json'},
-    'scan_execution_evidence': {'scan_id', 'tenant_id', 'company_id', 'payload_json'},
+    'scan_expectation_snapshots': {'scan_id', 'tenant_id', 'company_id', 'payload_json', 'payload_sha256'},
+    'scan_execution_evidence': {'scan_id', 'tenant_id', 'company_id', 'payload_json', 'payload_sha256'},
     'assessment_scope_snapshots': {'id', 'scan_id', 'tenant_id', 'version', 'state'},
     'assessment_scope_modules': {'snapshot_id', 'module_code', 'detection_status', 'decision', 'included_in_score', 'module_score'},
 }
@@ -47,9 +48,13 @@ def audit(conn, scan_id, tenant_id, company_id):
     scopes = conn.execute(text('SELECT s.version, s.state, m.module_code, m.detection_status, m.decision, m.included_in_score, m.module_score FROM assessment_scope_snapshots s JOIN assessment_scope_modules m ON m.snapshot_id=s.id WHERE s.scan_id=:scan AND s.tenant_id=:tenant ORDER BY s.version,m.module_code'), args).mappings().all()
     counts = {}
     for label, table in [('expected', 'scan_expectation_snapshots'), ('observed', 'scan_execution_evidence')]:
-        payload = conn.execute(text(f'SELECT payload_json FROM {table} WHERE scan_id=:scan AND tenant_id=:tenant AND company_id=:company'), args).scalar_one_or_none()
-        if payload is None or len(payload) > 2_000_000:
+        evidence = conn.execute(text(f'SELECT payload_json, payload_sha256 FROM {table} WHERE scan_id=:scan AND tenant_id=:tenant AND company_id=:company'), args).one_or_none()
+        if evidence is None or len(evidence.payload_json) > 2_000_000:
             counts[label] = {'status': 'UNKNOWN'}
+            continue
+        payload = evidence.payload_json
+        if hashlib.sha256(payload.encode('utf-8')).hexdigest() != evidence.payload_sha256:
+            counts[label] = {'status': 'FAIL', 'reason': 'Payload SHA-256 mismatch'}
             continue
         try:
             items = json.loads(payload)['checks']
@@ -63,7 +68,7 @@ def audit(conn, scan_id, tenant_id, company_id):
         except (ValueError, KeyError, TypeError, AttributeError):
             counts[label] = {'status': 'UNKNOWN'}
     return {'scan': scan, 'finding_groups': findings, 'finding_count': sum(x['count'] for x in findings), 'checks': counts,
-            'scope': {'status': 'PASS' if scopes else 'UNKNOWN', 'snapshot_module_count': len(scopes), 'detection_counts': dict(Counter(x['detection_status'] if x['detection_status'] in {'active', 'unknown', 'not_detected'} else 'UNKNOWN' for x in scopes)), 'decision_counts': dict(Counter(x['decision'] if x['decision'] in {'include', 'exclude', 'inherit'} else 'UNKNOWN' for x in scopes))},
+            'scope': {'status': 'UNKNOWN', 'snapshot_module_count': len(scopes), 'detection_counts': dict(Counter(x['detection_status'] if x['detection_status'] in {'active', 'unknown', 'not_detected'} else 'UNKNOWN' for x in scopes)), 'decision_counts': dict(Counter(x['decision'] if x['decision'] in {'include', 'exclude', 'inherit'} else 'UNKNOWN' for x in scopes))},
             'score_reproduction': {'status': 'UNKNOWN'}, 'financial_provenance': {'status': 'UNKNOWN', 'currency_evidence': 'PRESENT' if scan['lcy_code'] else 'UNKNOWN'}}
 
 def main():
