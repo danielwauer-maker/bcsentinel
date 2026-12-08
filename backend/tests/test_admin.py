@@ -102,6 +102,7 @@ def test_admin_catalog_includes_fallbacks_without_creating_overrides(client):
     assert response.status_code == 200
     assert all(code in response.text for code in codes)
     assert 'FALLBACK' in response.text
+    assert 'Kein individueller Override gespeichert; Eingaben als Vorlage.' in response.text
     with SessionLocal() as db:
         assert all(db.get(IssueImpactConfig, code) is None for code in codes)
 
@@ -122,6 +123,24 @@ def test_impact_source_respects_active_and_inactive_overrides(client):
         db.commit()
         assert get_impact_source(db, code) == 'FALLBACK'
         assert get_impact_definition(db, code).minutes_per_occurrence == 5
+
+
+def test_admin_shows_inactive_saved_override_separately_from_effective_fallback(client):
+    code = 'GL_ENTRIES_MISSING_DIM1'
+    with SessionLocal() as db:
+        db.add(IssueImpactConfig(code=code, title='inaktiver Override', minutes_per_occurrence=9,
+                                 probability=0.5, frequency_per_year=3, is_active=False))
+        db.commit()
+    response = client.get('/admin/config/issue-costs', headers=_admin_auth_header())
+    assert response.status_code == 200
+    form = response.text.split('action="/admin/config/issue-costs/' + code + '"', 1)[1].split('</form>', 1)[0]
+    assert 'Effektiv: FALLBACK' in form
+    assert '5 Min.' in form and '0.2' in form and '12/Jahr' in form
+    assert 'Gespeicherter Override: inaktiv' in form
+    assert 'name="minutes_per_occurrence" value="9.0"' in form
+    assert 'name="probability" value="0.5"' in form
+    assert 'name="frequency_per_year" value="3.0"' in form
+    assert 'name="is_active" checked' not in form
 
 
 def test_admin_creates_fallback_override_via_existing_api(client):

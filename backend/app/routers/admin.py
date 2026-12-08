@@ -736,6 +736,7 @@ def _render_admin_page(
                 override = existing.get(code)
                 context["issue_impacts"].append({
                     "code": code, "source": get_impact_source(db, code),
+                    "override_exists": override is not None,
                     "effective": definition,
                     "title": override.title if override else definition.title,
                     "minutes_per_occurrence": override.minutes_per_occurrence if override else definition.minutes_per_occurrence,
