@@ -1,5 +1,82 @@
 # REV-INTEGRATION-01 – Integrationsprüfung
 
+## Konsolidierter Stand 2026-12-08 – PR #223 / DEV-Gate
+
+PR #223 ist weiterhin Draft. Der am 2026-12-08 geprüfte Produkt-/Test-Head war
+`c1bb47451563b24e9da106e8f6af2a37b2bc92bc`; der vorliegende Folgecommit
+aktualisiert nur Dokumentation. Dieser datierte Abschnitt ordnet die
+historischen Prüfstände unten ein, ohne ihre Ergebnisse umzuschreiben.
+
+### Technischer Nachweis und CI-Status
+
+Der jüngste vollständige Parallelitätsnachweis ist REV-CONCURRENCY-04 weiter
+unten: auf isoliertem PostgreSQL 15 / Alembic 0043 wurden beide Läufe mit
+**51 PASS, 0 FAIL, 0 SKIP** dokumentiert; Lauf 2 verwendete eine frisch
+migrierte Wegwerf-Datenbank. Damit sind die früher als offen dokumentierten
+technischen Konkurrenzfälle A–D, F und G durch diesen Nachweis ersetzt. Fall E
+bleibt fachlich `UNSUPPORTED`: ein gültiger Revisionsdatensatz verlangt einen
+bestätigten Scope, und dieser schützt den Scan vor Löschung.
+
+Die Metadatenkorrektur auf Head `c1bb474` wurde separat lokal geprüft:
+4 Metadatentests und 1 Retention-HTTP-Test bestanden. Das behebt die veraltete
+Tabellenzahlannahme `56` gegenüber `57` auf Testebene. Die drei früher
+fehlgeschlagenen GitHub-Actions-Runs wurden auf dem aktuellen Head nicht
+erneut validiert; **GitHub-CI am PR-Head bleibt offen**. Die früheren
+Parallelitätsergebnisse werden nicht als erneuter Gesamttest auf `c1bb474`
+ausgegeben.
+
+### Operatorbestätigte DEV-Inventur und Wiederherstellungsnachweise
+
+Die folgenden Angaben stammen aus dem PR-Review-Nachtrag vom 2026-12-08 und
+sind hier als operatorbestätigte, lesende Beobachtung dokumentiert; in dieser
+Dokumentationsarbeit wurde kein DEV-Zugriff ausgeführt:
+
+* Inventur: Datenbank `dhm`, PostgreSQL 15.17, Alembic
+  `0043_full_report_revisions`; 3 Scans, 2 Tenants, 4 Scope-Snapshots,
+  282 Findings, 1 Report-Archiv, 13 Grants und 0 Full-Revisionen.
+* Integritätsprüfung: 11 Fremdschlüssel mit Status `VALIDATED`; 18/18
+  geprüfte Scope-/Archiv-/Grant-Bindungen gültig. Es werden keine Scan-IDs,
+  Tenant-IDs, Payloads oder Zugangsdaten in diesem Bericht aufgenommen.
+* DEV-Backup vom 2026-12-08: SHA-256
+  `c43a72a0e4aa37acf2a3c5f48416a4c3677c0628bbb0e441bb8c2e3ea44b4ab2`
+  laut Review-Nachtrag verifiziert. Ein isolierter Restore wurde zuvor separat
+  berichtet; dieser Bericht behauptet nicht, dass hier der aktuelle Backup
+  erneut restauriert oder geprüft wurde.
+* Rollback-Vorbereitung: Image-Digest
+  `sha256:94770c271d040d8314cb12b1d083f2dd89a4acbbaa17c3a66cce6890a4c59d53`
+  und Manifest-SHA-256
+  `5d2d57e94ef97de6f0a22caf8deb31d0f90a0e78270f8a60317f46d5f1b383ba`
+  sind im Nachtrag als gesicherte Rollback-Metadaten genannt; Compose-Hashes
+  wurden dort ebenfalls erfasst. **Ein aktiver Rollback-Test und die Annahme
+  durch einen verantwortlichen Operator bleiben offen.**
+
+Die Inventur des Datenbankschemas bei Revision 0043 beweist weder, dass der
+PR-Head als Anwendungscode auf DEV läuft, noch erteilt sie eine Freigabe für
+Migration, Merge oder Deployment.
+
+### Weiterhin offene Gates
+
+1. **Aktuelle CI:** GitHub-Actions-Prüfung am PR-Head `c1bb474` und erneute
+   Validierung der drei früher roten Workflows.
+2. **Konkreter DEV-Eingriff:** unabhängige Bestätigung von Ziel, Code-/Image-
+   Head und Verantwortlichem unmittelbar vor einer genehmigten Änderung;
+   frisches zielbezogenes Backup vor dem Eingriff.
+3. **Rollback und Release:** aktiver Restore-/Rollback-Probelauf, geprüfter
+   Rückfallplan und benannte Operatorverantwortung; gesonderte Freigabe des
+   konkreten Deployment-Schritts. Die vorhandenen Backup-/Metadatenbelege
+   ersetzen diese Gates nicht.
+4. **Produkt- und Rechtsfreigaben:** Retention-Fristen und rechtmäßige
+   vollständige Kundenlöschung, Auditierung und Backup-Löschung; außerdem
+   historische Finding-Provenienz, unabhängige Katalog-Hash-Bindung,
+   vollständiger fachlicher Feld-Audit sowie UI/PDF und BC29-Runtime-Abnahme.
+5. **PR-Abhängigkeiten:** Category-Projektion aus PR #222 ist bereits in #223
+   enthalten; ein separater Merge von #222 ist nicht freigegeben. PR #225 bleibt
+   ein separater Draft und ist weder gemergt noch auf DEV ausgerollt.
+
+**Aktuelle Entscheidung:** technischer PostgreSQL-Parallelitätsnachweis
+bestanden; **DEV-Integrationsfreigabe bleibt NO-GO**, bis die offenen
+CI-, Restore-/Rollback-, Release- und Produkt-Gates separat geschlossen sind.
+
 ## REV-CONCURRENCY-04 – abschließender technischer Nachweis
 
 Basis `1b480e0463b375c1f7a6b2dd12555d3702efe2ca`. **READY FOR CONTROLLED DEV INTEGRATION REVIEW**; keine Kunden- oder Produktionsfreigabe. Frühere BLOCKED-Bewertungen unten sind historische Prüfstände. Katalogherkunft, historische Provenienz, Retention-/Löschfreigabe und UI/PDF bleiben gesonderte Freigabepunkte.

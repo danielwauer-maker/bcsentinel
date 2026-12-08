@@ -1,5 +1,25 @@
 # REV-RETENTION-02 – DEV-Migrations-Gate
 
+## Statusabgleich 2026-12-08
+
+Die untenstehende NO-GO-Checkliste bleibt als historischer Prüfstand erhalten.
+Ihr technischer Parallelitätsblocker wird durch den jüngsten Nachweis
+REV-CONCURRENCY-04 in [REV_INTEGRATION_01.md](REV_INTEGRATION_01.md)
+ersetzt: isoliertes PostgreSQL 15 / Alembic 0043, zweimal 51 PASS, 0 FAIL,
+0 SKIP; A–D, F und G bestanden, E fachlich `UNSUPPORTED`. Die alten Testzahlen
+und damaligen Race-Einschränkungen unten sind keine aktuelle Beschreibung der
+Testmatrix.
+
+Der PR-Review-Nachtrag vom 2026-12-08 ergänzt eine operatorbestätigte
+Read-only-DEV-Inventur, einen verifizierten Backup-Hash und zuvor berichteten
+isolierten Restore sowie gesicherte Rollback-Metadaten. Das Inventurergebnis
+`0043_full_report_revisions` belegt den Stand der beobachteten Datenbank, nicht
+den Lauf des PR-Anwendungscodes oder eine neue DEV-Freigabe. Ein frisches
+Backup unmittelbar vor einem künftigen Eingriff, ein aktiver Rollback-Test,
+die verantwortliche Operatorannahme und die konkrete Deployment-Freigabe sind
+weiterhin offen. Details und Hashes stehen im datierten Status in
+`REV_INTEGRATION_01.md`; dieser Hinweis enthält keine erneute Datenbankprüfung.
+
 Entscheidung: **NO-GO**. Dies ist keine Deploymentfreigabe. Die Prüfung verwendete
 ausschließlich isolierte Testdatenbanken, keine DEV-/PROD-Verbindung.
 
