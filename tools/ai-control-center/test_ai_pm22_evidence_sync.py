@@ -51,6 +51,37 @@ class CurrentEvidenceTests(unittest.TestCase):
         for item in items:
             self.assertNotIn(item["status"], ("approved", "go_live", "completed", "dev_accepted"))
 
+    def test_december_8_pr_evidence_keeps_unverified_gates_open(self):
+        self.assertEqual(self.data["reviewed_at"], "2026-12-08")
+        self.assertIn("covers only Draft PRs #223 and #225", self.data["review_scope"])
+        records = {row["title"]: row for row in self.data["cross_cutting"]}
+
+        metadata = records["PR #223 · SQLAlchemy-Metadatenkorrektur (2026-12-08)"]
+        self.assertEqual(metadata["recorded_at"], "2026-12-08")
+        self.assertIn("57", metadata["detail"])
+        self.assertIn("full_report_revisions", metadata["detail"])
+        self.assertIn("4 metadata tests and 1 retention-HTTP test PASS", metadata["detail"])
+        self.assertEqual(metadata["gates"]["current_head_github_actions"], "NOT_REVALIDATED")
+        self.assertEqual(metadata["gates"]["merge"], "OPEN_DRAFT_NO_MERGE")
+        self.assertIn(
+            "https://github.com/danielwauer-maker/bcsentinel/commit/"
+            "c1bb47451563b24e9da106e8f6af2a37b2bc92bc",
+            metadata["refs"],
+        )
+
+        impact = records["PR #225 · Issue-Impact-Admin-Runtime (2026-12-08)"]
+        self.assertEqual(impact["gates"]["isolated_postgresql_runtime"], "PASS_CONFIRMED")
+        self.assertEqual(impact["gates"]["dev_deployment"], "NOT_PERFORMED")
+        self.assertEqual(impact["gates"]["customer_release"], "OPEN_NOT_APPROVED")
+        self.assertIn("historical impact remains unchanged", impact["detail"])
+        self.assertIn(
+            "https://github.com/danielwauer-maker/bcsentinel/commit/"
+            "e9a5bcd912f01e41a076810cd395643eb915ff40",
+            impact["refs"],
+        )
+        self.assertEqual(len(self.data["work_items"]), 15)
+        self.assertEqual(self.data["observed_gates"]["fiverr"], "NO_GO")
+
     def test_new_dev_integration_evidence_never_promotes_to_runtime_approval(self):
         records = {x["title"]: x for x in self.data["cross_cutting"]}
         frontend = records["Frontend #14 · DEV-only Full-v6 viewer integration"]

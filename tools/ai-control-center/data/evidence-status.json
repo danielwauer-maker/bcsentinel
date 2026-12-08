@@ -10,7 +10,7 @@
     "verified_at": "2026-11-11",
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
-  "reviewed_at": "2026-11-19",
+  "reviewed_at": "2026-12-08",
   "work_items": [
     {
       "id": "1.01",
@@ -354,9 +354,45 @@
         "https://github.com/danielwauer-maker/bcsentinel-frontend/pull/19",
         "https://github.com/danielwauer-maker/bcsentinel/actions/runs/43966600028"
       ]
+    },
+    {
+      "title": "PR #223 · SQLAlchemy-Metadatenkorrektur (2026-12-08)",
+      "status": "draft_local_tests_pass_github_actions_unverified",
+      "recorded_at": "2026-12-08",
+      "source_kind": "github_pr_metadata_and_confirmed_local_test_results",
+      "detail": "Open Draft PR #223, exact head c1bb47451563b24e9da106e8f6af2a37b2bc92bc. Compared SQLAlchemy metadata: staging has 56 tables; PR head has 57, with full_report_revisions as the sole added table and no changed or removed existing table metadata. The metadata test explicitly asserts the new table and columns. Local results: 4 metadata tests and 1 retention-HTTP test PASS. The three previously failing GitHub Actions runs were not revalidated on this head; current-head CI remains OPEN/UNVERIFIED. PR #222 category-projection components are already present in #223; a separate merge of #222 is not approved. No merge or DEV deployment.",
+      "gates": {
+        "current_head_github_actions": "NOT_REVALIDATED",
+        "merge": "OPEN_DRAFT_NO_MERGE",
+        "dev_deployment": "NOT_PERFORMED",
+        "pr_222_separate_merge": "NOT_APPROVED"
+      },
+      "refs": [
+        "https://github.com/danielwauer-maker/bcsentinel/pull/223",
+        "https://github.com/danielwauer-maker/bcsentinel/commit/c1bb47451563b24e9da106e8f6af2a37b2bc92bc",
+        "https://github.com/danielwauer-maker/bcsentinel/pull/222"
+      ]
+    },
+    {
+      "title": "PR #225 · Issue-Impact-Admin-Runtime (2026-12-08)",
+      "status": "draft_isolated_postgresql_runtime_pass_dev_open",
+      "recorded_at": "2026-12-08",
+      "source_kind": "github_pr_metadata_and_operator_confirmed_isolated_postgresql_runtime",
+      "detail": "Open Draft PR #225, exact head e9a5bcd912f01e41a076810cd395643eb915ff40. Confirmed isolated PostgreSQL runtime acceptance: admin page HTTP 200; GL_ENTRIES fallback definitions visible; override creation, activation and deactivation work; saved override values remain available; historical impact remains unchanged. This is isolated runtime evidence only. No merge or DEV deployment; customer/product release remains open.",
+      "gates": {
+        "isolated_postgresql_runtime": "PASS_CONFIRMED",
+        "current_head_ci": "NOT_REVALIDATED_IN_THIS_EVIDENCE_UPDATE",
+        "merge": "OPEN_DRAFT_NO_MERGE",
+        "dev_deployment": "NOT_PERFORMED",
+        "customer_release": "OPEN_NOT_APPROVED"
+      },
+      "refs": [
+        "https://github.com/danielwauer-maker/bcsentinel/pull/225",
+        "https://github.com/danielwauer-maker/bcsentinel/commit/e9a5bcd912f01e41a076810cd395643eb915ff40"
+      ]
     }
   ],
-  "review_scope": "GitHub commit SHAs, PR merge events, exact ancestry/blob comparison, Actions outcomes, and user-provided screenshots; no direct SSH runtime audit and no live dashboard 8092 access. Existing historical items remain unchanged unless separately revalidated. Plus operator-provided 2026-11-13T22:54:12Z DEV readonly host inventory and independently inspected frontend DEV deploy workflow run #43524633599. No backend DEV deployment or BC SaaS acceptance. Operator-provided successful DEV PostgreSQL 15 fresh dump with SHA256 and 66-table isolated restore 2026-11-13T23:44:31Z; no migration or backend deployment performed. Operator-provided isolated 0040->0041 successful 66->68 table rehearsal; base64 decode warning recorded and no live deploy approval. Plus operator-provided controlled DEV backend migration 0040->0041 and release output 2026-11-14T00:29Z, source caf245b23a74, pre-upgrade backup SHA256 85a522fa..., backend switch and public smoke PASS; no authenticated E2E. Independent operator postrelease container/image/migration/HTTP output shows new backend healthy on DEV with 0041 and rollback container exited; still no BC SaaS or report E2E evidence. 2026-11-16 operator-provided DEV nginx cutover evidence: local three-round anonymous dashboard/exact/API/media HTTP 401; internal auth 404; 8092 proxy-token authorized HTTP 200 and anonymous 401; browser screenshots show dashboard/team/media under DEV admin prefix and 15 media assets from three sources, with previews unavailable. This supports DEV admin-route functional operation, not a complete admin role security audit, authenticated API E2E, image digest, or BC27 runtime acceptance. 2026-11-16 operator-provided exact-SHA AI-PM 2.4 DEV dashboard 8092 cutover result: image 1ccd607e8755 running; project store and radar each 85 tasks (61 Fiverr/24 SaaS); GitHub observation loaded; auth, radar routes, BC27 next, latest backend evidence and fail-closed Fiverr checks PASS; rollback image retained. No claim of browser visual acceptance, independent server inspection, CI-to-task approvals, or BC27 manual runtime PASS. 2026-11-16 operator-provided 2.5 image-only DEV cutover: image bcsentinel-ai-pm25-evidence:61d1d27caed3 on 8092; data mounts and auth preserved; project store/radar/progress all 85 tasks; 13 groups; verified Excel plan 287h; only 3 dated timeline events; actual labor hours unknown; all reported validation checks PASS. Nginx and PROD unchanged; BC27/Fiverr NO_GO; no browser visual acceptance yet. 2026-11-16 AI-PM 2.6 compact dashboard and manual cumulative sprint-minutes implementation PR #201 merged to staging 7f249c70; 3 relevant CI checks PASS; read-only and auth regressions passed. Existing 2.5 remains live 8092 until isolated 2.6 DB/POST testing, explicit image-only cutover, and operator UI review. No timesheets backfilled; no BC27 release or Fiverr GO. 2026-11-16 AI-PM 2.7 canonical current project snapshot PR #202 staged source merge f46e77c5162; all 3 checks passed. Replaces rendered stale BC27 historic Excel title with source-v1.0.2.60 next step; depicts 11 scope areas from curated evidence. Does not imply full 85-task reconciliation, real BC27 execution or DEV deploy. Fiverr NO_GO. 2026-11-19 operator-provided BC29 Sandbox screenshot and DEV SQL evidence adds an isolated positive-path E2E PASS for FULL-DATA-04 and QA-SCAN-02 as recorded in their dedicated sections; historic review statements reflect their dates. This does not represent independent server access, Free/Validation/Monitoring runtime acceptance, upgrade persistence, report acceptance, or Fiverr Go-Live approval.",
+  "review_scope": "GitHub commit SHAs, PR merge events, exact ancestry/blob comparison, Actions outcomes, and user-provided screenshots; no direct SSH runtime audit and no live dashboard 8092 access. Existing historical items remain unchanged unless separately revalidated. Plus operator-provided 2026-11-13T22:54:12Z DEV readonly host inventory and independently inspected frontend DEV deploy workflow run #43524633599. No backend DEV deployment or BC SaaS acceptance. Operator-provided successful DEV PostgreSQL 15 fresh dump with SHA256 and 66-table isolated restore 2026-11-13T23:44:31Z; no migration or backend deployment performed. Operator-provided isolated 0040->0041 successful 66->68 table rehearsal; base64 decode warning recorded and no live deploy approval. Plus operator-provided controlled DEV backend migration 0040->0041 and release output 2026-11-14T00:29Z, source caf245b23a74, pre-upgrade backup SHA256 85a522fa..., backend switch and public smoke PASS; no authenticated E2E. Independent operator postrelease container/image/migration/HTTP output shows new backend healthy on DEV with 0041 and rollback container exited; still no BC SaaS or report E2E evidence. 2026-11-16 operator-provided DEV nginx cutover evidence: local three-round anonymous dashboard/exact/API/media HTTP 401; internal auth 404; 8092 proxy-token authorized HTTP 200 and anonymous 401; browser screenshots show dashboard/team/media under DEV admin prefix and 15 media assets from three sources, with previews unavailable. This supports DEV admin-route functional operation, not a complete admin role security audit, authenticated API E2E, image digest, or BC27 runtime acceptance. 2026-11-16 operator-provided exact-SHA AI-PM 2.4 DEV dashboard 8092 cutover result: image 1ccd607e8755 running; project store and radar each 85 tasks (61 Fiverr/24 SaaS); GitHub observation loaded; auth, radar routes, BC27 next, latest backend evidence and fail-closed Fiverr checks PASS; rollback image retained. No claim of browser visual acceptance, independent server inspection, CI-to-task approvals, or BC27 manual runtime PASS. 2026-11-16 operator-provided 2.5 image-only DEV cutover: image bcsentinel-ai-pm25-evidence:61d1d27caed3 on 8092; data mounts and auth preserved; project store/radar/progress all 85 tasks; 13 groups; verified Excel plan 287h; only 3 dated timeline events; actual labor hours unknown; all reported validation checks PASS. Nginx and PROD unchanged; BC27/Fiverr NO_GO; no browser visual acceptance yet. 2026-11-16 AI-PM 2.6 compact dashboard and manual cumulative sprint-minutes implementation PR #201 merged to staging 7f249c70; 3 relevant CI checks PASS; read-only and auth regressions passed. Existing 2.5 remains live 8092 until isolated 2.6 DB/POST testing, explicit image-only cutover, and operator UI review. No timesheets backfilled; no BC27 release or Fiverr GO. 2026-11-16 AI-PM 2.7 canonical current project snapshot PR #202 staged source merge f46e77c5162; all 3 checks passed. Replaces rendered stale BC27 historic Excel title with source-v1.0.2.60 next step; depicts 11 scope areas from curated evidence. Does not imply full 85-task reconciliation, real BC27 execution or DEV deploy. Fiverr NO_GO. 2026-11-19 operator-provided BC29 Sandbox screenshot and DEV SQL evidence adds an isolated positive-path E2E PASS for FULL-DATA-04 and QA-SCAN-02 as recorded in their dedicated sections; historic review statements reflect their dates. This does not represent independent server access, Free/Validation/Monitoring runtime acceptance, upgrade persistence, report acceptance, or Fiverr Go-Live approval. Focused evidence refresh dated 2026-12-08 covers only Draft PRs #223 and #225. The existing work_items and unrelated release/runtime gates were not re-reviewed or promoted.",
   "observed_gates": {
     "source_date": "2026-11-14",
     "source_kind": "operator_controlled_dev_release_log_plus_github_ci",
