@@ -11,6 +11,11 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "free_consistency_01": {
+    "status": "blocked",
+    "detail": "Purchase module overview filter corrected from PURCHASING to catalog key PURCHASE; AL build and runtime unverified. Expected check count is not execution proof. AL vendor scoring and isolated revision mapping differ. 25 focused backend tests passed on isolated SQLite; reference scan, automatic scope decisions, score reproduction and financial display contract remain open. No deployment or historical data changes.",
+    "reference": "docs/audits/FREE_CONSISTENCY_01.md"
+  },
   "rev_concurrency_04": {
     "status": "ready_for_controlled_dev_integration_review",
     "detail": "Based on 1b480e0: isolated PostgreSQL 15/Alembic 0043 full suite passed twice, 51 tests each, zero skips; second database freshly migrated. HTTP 409 preserves all populated scan, scope, revision, archive, grant, execution, identity, exception and validation evidence. Guard-first mixed reconciliation tested with observed blocking and concurrent revision commit and rollback. E unsupported by confirmed-scope protection. No customer or production release; provenance, retention and renderer approvals remain separate.",
