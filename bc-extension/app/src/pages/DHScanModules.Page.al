@@ -127,7 +127,7 @@ page 53172 "DH Scan Modules"
 
                     trigger OnDrillDown()
                     begin
-                        OpenChecksForModule('PURCHASING');
+                        OpenChecksForModule('PURCHASE');
                     end;
                 }
                 field(PurchasingScore; PurchasingScoreTxt) { ApplicationArea = All; Caption = 'Last Score'; Editable = false; StyleExpr = PurchasingScoreStyle; }
@@ -439,7 +439,7 @@ page 53172 "DH Scan Modules"
         SystemChecksTxt := GetModuleChecksText('SYSTEM');
         FinanceChecksTxt := GetModuleChecksText('FINANCE');
         SalesChecksTxt := GetModuleChecksText('SALES');
-        PurchasingChecksTxt := GetModuleChecksText('PURCHASING');
+        PurchasingChecksTxt := GetModuleChecksText('PURCHASE');
         InventoryChecksTxt := GetModuleChecksText('INVENTORY');
         CRMChecksTxt := GetModuleChecksText('CRM');
         ManufacturingChecksTxt := GetModuleChecksText('MANUFACTURING');
