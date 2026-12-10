@@ -11,6 +11,71 @@
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
   "reviewed_at": "2026-11-19",
+  "rev_concurrency_04": {
+    "status": "ready_for_controlled_dev_integration_review",
+    "detail": "Based on 1b480e0: isolated PostgreSQL 15/Alembic 0043 full suite passed twice, 51 tests each, zero skips; second database freshly migrated. HTTP 409 preserves all populated scan, scope, revision, archive, grant, execution, identity, exception and validation evidence. Guard-first mixed reconciliation tested with observed blocking and concurrent revision commit and rollback. E unsupported by confirmed-scope protection. No customer or production release; provenance, retention and renderer approvals remain separate.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_concurrency_03": {
+    "status": "blocked",
+    "detail": "Based on 2bf9734: deletion preflight returns locked existing IDs; HTTP responses no longer claim concurrent duplicate deletion. Isolated PostgreSQL 15/Alembic 0043: 48 tests passed without skips, including four HTTP delete/reconciliation race orders, simultaneous protected mixed reconciliations, and revision-first commit/rollback plus guard-first revision commit. Focused SQLite HTTP/scan/admin/legacy/free/full/v6/validation/monitoring regression: 72 passed. Complete evidence coverage of all protected relationship types and guard-first mixed-candidate race remain open. No DEV/PROD access, deployment or customer approval.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_concurrency_02": {
+    "status": "blocked",
+    "detail": "Based on aea7e5d: migration-cycle tests use a separately migrated disposable database and committing concurrency fixtures use unique IDs. Full PostgreSQL 15/Alembic 0043 suite: 43 passed twice on fresh instances and 43 passed in reverse order, no skips. Concurrent HTTP delete/delete, reconcile/delete and overlapping reconcile/reconcile passed for one unprotected candidate; SQLAlchemy warns that the second delete matched zero rows while both responses are HTTP 200. Revision-before-reconcile and mixed candidates returned 409 without partial deletion; reverse ordering and full evidence coverage remain open. No production code, DEV/PROD access, deployment or customer approval.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_concurrency_01": {
+    "status": "blocked",
+    "detail": "Four previously deselected tests each passed individually on isolated PostgreSQL 15.19/Alembic 0043. Full combined run without exclusions: 36 passed, one failed, two setup errors, zero skipped; committed fixture data left a nonempty revision table and duplicate fixed tenant ID. Three additional guard-level commit/rollback tests passed; the actual competing deletion and reconciliation matrix A-G remains incomplete. The real HTTP revision-before-delete test passed but did not compare all evidence. No production code changed and no DEV integration recommendation.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_integration_02": {
+    "status": "blocked",
+    "detail": "Revision envelopes now require backend_reconciled at creation and read. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected, including persisted synthetic 95-finding workflow and invalid/missing/unknown/rehashed manipulated reconciliation status. 49 focused legacy/v6/Free/Validation/Monitoring SQLite tests passed. Deletion concurrency remains open; no DEV integration or customer release.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_integration_01": {
+    "status": "blocked",
+    "detail": "Candidate eb9e058: 35 isolated PostgreSQL 15 Alembic-backed tests passed, four deselected; 72 focused SQLite tests passed. Complete concurrent deletion/reconciliation matrix remains open, and unreconciled v6 status is not explicitly rejected by revision workflow. A previously reported DEV-copy restore/migration was not independently verified in this run. No deployment or customer acceptance.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_lifecycle_01": {
+    "status": "blocked",
+    "detail": "Scan/tenant deletion preflight now protects all scopes, report archives/grants, scan evidence and validation scope bindings. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected; isolated SQLite HTTP/scan/admin/Free: 31 passed. Full concurrent committed deletion/reconciliation matrix and Full/Validation/Monitoring regressions remain incomplete. DEV migration remains NO-GO without target restore evidence.",
+    "reference": "docs/audits/REV_LIFECYCLE_01.md"
+  },
+  "rev_retention_03b": {
+    "status": "blocked",
+    "detail": "On isolated PostgreSQL 15/Alembic 0043, scan deletion with an existing confirmed scope but no revision raised FK 23503 assessment_scope_snapshots_scan_id_fkey; that exact conflict is now rolled back and translated to 409 SCAN_SCOPE_RETENTION_PROTECTED. Two real HTTP tests passed, including a delete blocked by an uncommitted revision until commit. 34 PostgreSQL persistence/retention tests passed, four separately managed tests deselected; 23 scan/admin/HTTP tests passed on isolated SQLite. Delete-wins, both concurrent reconciliation cases, and two overlapping delete calls remain untested; no complete parallel gate or DEV migration approval."
+  },
+  "rev_retention_03a": {
+    "status": "blocked",
+    "detail": "Isolated PostgreSQL 15/Alembic 0043: 33 persistence/retention tests passed, including observed pg_blocking_pids for in-flight revision commit and rollback and scan preflight lock followed by insert and rollback. 23 scan/admin/HTTP tests passed on isolated SQLite. Concurrent actual delete commit, parallel reconciliation and simultaneous deletion/reconciliation HTTP operations remain unverified. No DEV/PROD migration or release."
+  },
+  "rev_retention_02": {
+    "status": "blocked",
+    "detail": "DEV migration gate NO-GO: 23 isolated SQLite HTTP/scan/admin tests passed; Alembic through 0043 and 30 PostgreSQL persistence/retention tests passed; one limited two-session revision-before-delete-guard test passed. Other deletion race orderings and tested backup/restore remain open. No DEV or PROD access or deployment.",
+    "reference": "docs/audits/REV_RETENTION_02_DEV_GATE.md"
+  },
+  "rev_retention_01": {
+    "status": "code_candidate",
+    "detail": "Controlled preflight protects scan deletion, reconciliation and admin tenant deletion; a scope guard is available for future deletion paths. On isolated Alembic-0043 PostgreSQL 15, 30 focused persistence/retention tests passed; 22 scan/admin regression tests passed on isolated SQLite. Full HTTP authorization, deletion race and legal retention lifecycle remain open. No deployment or production acceptance.",
+    "reference": "docs/audits/REV_RETENTION_01.md"
+  },
+  "rev_impl_01b_8": {
+    "status": "ready_for_internal_revision_integration_review",
+    "detail": "Isolated PostgreSQL 15 via Alembic 0043: 26 persistence/integrity tests and one separate full-workflow concurrency test passed. The latter covers identical and conflicting same-key requests, separate keys, single calculation and stable retry. Archive/grant snapshots survived migration and workflow creation; triggers remained active after corruption tests. 51 focused builder, legacy Executive, Free, v6, scope, Validation and Monitoring tests passed on isolated SQLite. Caller-supplied catalog hash is not bound to the actual catalog; provenance, retention, full field audit and UI/PDF remain open. No customer or production release."
+  },
+  "rev_impl_01b_builder": {
+    "status": "blocked",
+    "detail": "Internal executive-revision-v1 and full-v6-revision-v1 represent unestablished savings as null with no numeric savings KPI. 52 focused SQLite tests passed across builder, legacy Executive, Free, v6, scope, Validation and Monitoring; two builder tests passed on isolated PostgreSQL 15 including synthetic 95 findings and scope exclusion cases. Full field consistency, UI/PDF support and provenance remain open; no customer runtime acceptance."
+  },
+  "rev_impl_01a": {
+    "status": "ready_for_integration_review",
+    "detail": "Isolated PostgreSQL 15: 19 revision database tests and six integrity unit tests passed. Two independent concurrent transactions with matching and differing payloads produced one revision per key and the expected conflict; migration 0043 downgrade refusal, empty upgrade/downgrade/upgrade, and preservation of Full/Validation/Monitoring archives and grants were checked. Retention and deletion policy remain a production blocker; no customer API, runtime acceptance or deployment."
+  },
   "work_items": [
     {
       "id": "1.01",

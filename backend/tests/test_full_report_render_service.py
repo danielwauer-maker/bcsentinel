@@ -64,6 +64,23 @@ def fixtures(n: int = 27, *, impact_mismatch=False, confirmed=True):
     return tenant, scan, scope, report
 
 
+def test_explicit_report_and_scope_do_not_rebuild_or_select_latest(monkeypatch):
+    tenant, scan, scope, report = fixtures(2)
+    tenant.bc_company_id = COMPANY
+    scope.scan_id = scan.scan_id
+    report.scan_id = scan.scan_id
+    def forbidden(*args, **kwargs):
+        raise AssertionError("explicit path must not rebuild or select latest scope")
+    monkeypatch.setattr(svc, "get_latest_confirmed_scope", forbidden)
+    monkeypatch.setattr(svc, "build_executive_report", forbidden)
+    vm = svc.build_full_render_vm_from_report(FakeDb(), tenant, scan, scope, report)
+    assert vm["scope"]["findingCount"] == 2
+    assert vm["score"]["value"] == scope.score_value
+    scope.scan_id = "different-scan"
+    with pytest.raises(HTTPException):
+        svc.build_full_render_vm_from_report(FakeDb(), tenant, scan, scope, report)
+
+
 @pytest.mark.parametrize("count", [0, 1, 27, 55, 90])
 def test_full_projection_never_fabricates_findings(monkeypatch, count):
     tenant, scan, scope, report = fixtures(count)

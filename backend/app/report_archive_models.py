@@ -7,8 +7,31 @@ from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
+from uuid import uuid4
 
 from app.db import Base
+
+
+class FullReportRevision(Base):
+    __tablename__ = "full_report_revisions"
+    __table_args__ = (UniqueConstraint("tenant_id", "scan_id", "idempotency_key", name="uq_full_revision_request"),)
+
+    revision_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.tenant_id"), index=True)
+    company_id: Mapped[str] = mapped_column(String(64))
+    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.scan_id"), index=True)
+    scope_snapshot_id: Mapped[int] = mapped_column(ForeignKey("assessment_scope_snapshots.id"))
+    scope_version: Mapped[int] = mapped_column(Integer)
+    calculation_version: Mapped[str] = mapped_column(String(80))
+    catalog_version: Mapped[str] = mapped_column(String(80))
+    catalog_sha256: Mapped[str] = mapped_column(String(64))
+    contract_version: Mapped[str] = mapped_column(String(80))
+    payload_json: Mapped[str] = mapped_column(Text)
+    payload_sha256: Mapped[str] = mapped_column(String(64))
+    created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(200))
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+    request_fingerprint: Mapped[str] = mapped_column(String(64))
 
 
 class ReportAccessGrant(Base):

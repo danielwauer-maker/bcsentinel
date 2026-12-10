@@ -1666,6 +1666,8 @@ def delete_tenant(tenant_id: str, admin_username: str = Depends(require_admin)):
         if tenant is None:
             raise HTTPException(status_code=404, detail="Tenant not found.")
 
+        from app.services.revision_retention_service import protect_tenant_deletion
+        protect_tenant_deletion(db, tenant_id)
         log_admin_event(
             db,
             admin_username=admin_username,

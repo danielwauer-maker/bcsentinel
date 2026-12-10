@@ -65,6 +65,37 @@ def build_full_render_vm(db: Session, tenant: Tenant, scan: Scan) -> dict:
         _deny("verified EUR financial report currency unavailable")
 
     report: ExecutiveReport = build_executive_report(db, tenant, scan.scan_id)
+    return _render_full_vm_from_report(db, tenant, scan, scope, report)
+
+
+def build_full_render_vm_from_report(
+    db: Session, tenant: Tenant, scan: Scan,
+    scope: AssessmentScopeSnapshot, report: ExecutiveReport,
+) -> dict:
+    """Validate an already-built report against its explicitly supplied scope.
+
+    Internal use only: this validates bindings and v6 consistency, not source
+    provenance or customer authorization.
+    """
+    if (scope is None or scope.tenant_id != tenant.tenant_id
+            or scope.scan_id != scan.scan_id or scan.tenant_id != tenant.tenant_id
+            or scope.state != "confirmed" or scope.confirmed_at_utc is None
+            or scope.included_modules_count < 1):
+        _deny("confirmed scope snapshot binding mismatch")
+    if report.scan_id != scan.scan_id:
+        _deny("report scan mismatch")
+    from app.services.scan_company_service import canonical_company_id
+    try:
+        if canonical_company_id(scan.bc_company_id) != canonical_company_id(tenant.bc_company_id):
+            _deny("company binding mismatch")
+    except (ValueError, TypeError):
+        _deny("company binding unavailable")
+    if str(scan.lcy_code or "").upper() != "EUR":
+        _deny("verified EUR financial report currency unavailable")
+    return _render_full_vm_from_report(db, tenant, scan, scope, report)
+
+
+def _render_full_vm_from_report(db, tenant, scan, scope, report):
     if report.validation_baseline_eligible is not True:
         _deny("scan is not a Full Assessment baseline")
     if report.validation_baseline_scan_id != scan.scan_id:
@@ -159,10 +190,12 @@ def build_full_render_vm(db: Session, tenant: Tenant, scan: Scan) -> dict:
     finding_impact = round(sum(_currency(f.estimated_impact_eur) for f in findings), 2)
     area_impact = round(sum(row["impactEur"] for row in area_rows), 2)
     total_impact = _currency(report.estimated_loss_eur)
-    potential_impact = _currency(report.potential_saving_eur)
-    if potential_impact > total_impact + 0.5:
+    from app.schemas.report import RevisionExecutiveReport
+    is_revision = isinstance(report, RevisionExecutiveReport)
+    potential_impact = None if is_revision else _currency(report.potential_saving_eur)
+    if potential_impact is not None and potential_impact > total_impact + 0.5:
         _deny("improvement potential exceeds modeled total exposure")
-    if not findings and (total_impact != 0 or potential_impact != 0):
+    if not findings and (total_impact != 0 or (potential_impact is not None and potential_impact != 0)):
         _deny("financial impact without findings")
     reconciled = isclose(finding_impact, area_impact, abs_tol=0.01) and isclose(
         area_impact, total_impact, abs_tol=0.01
@@ -224,7 +257,7 @@ def build_full_render_vm(db: Session, tenant: Tenant, scan: Scan) -> dict:
     top_codes = {f["code"] for f in top}
     # Non-top findings are included once in the appendix, including 50+ rows.
     appendix = [f for f in detail if f["code"] not in top_codes and f["code"] not in featured_codes]
-    return {
+    vm = {
         "basis": "scan_evidence", "kind": "full",
         "meta": {
             "company": report.company_label,
@@ -270,3 +303,7 @@ def build_full_render_vm(db: Session, tenant: Tenant, scan: Scan) -> dict:
         "appendix": appendix,
         "exceptions": exceptions,
     }
+    if is_revision:
+        vm["contractVersion"] = "full-v6-revision-v1"
+        vm["savingsStatus"] = "not_established"
+    return vm
