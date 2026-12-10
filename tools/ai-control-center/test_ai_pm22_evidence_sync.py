@@ -51,6 +51,70 @@ class CurrentEvidenceTests(unittest.TestCase):
         for item in items:
             self.assertNotIn(item["status"], ("approved", "go_live", "completed", "dev_accepted"))
 
+    def test_december_8_pr_evidence_keeps_unverified_gates_open(self):
+        # These entries are immutable dated snapshots; the dashboard review can advance.
+        self.assertEqual(self.data["reviewed_at"], "2026-12-10")
+        self.assertIn("covers only Draft PRs #223 and #225", self.data["review_scope"])
+        records = {row["title"]: row for row in self.data["cross_cutting"]}
+
+        metadata = records["PR #223 · SQLAlchemy-Metadatenkorrektur (2026-12-08)"]
+        self.assertEqual(metadata["recorded_at"], "2026-12-08")
+        self.assertIn("57", metadata["detail"])
+        self.assertIn("full_report_revisions", metadata["detail"])
+        self.assertIn("4 metadata tests and 1 retention-HTTP test PASS", metadata["detail"])
+        self.assertEqual(metadata["gates"]["current_head_github_actions"], "NOT_REVALIDATED")
+        self.assertEqual(metadata["gates"]["merge"], "OPEN_DRAFT_NO_MERGE")
+        self.assertIn(
+            "https://github.com/danielwauer-maker/bcsentinel/commit/"
+            "c1bb47451563b24e9da106e8f6af2a37b2bc92bc",
+            metadata["refs"],
+        )
+
+        impact = records["PR #225 · Issue-Impact-Admin-Runtime (2026-12-08)"]
+        self.assertEqual(impact["gates"]["isolated_postgresql_runtime"], "PASS_CONFIRMED")
+        self.assertEqual(impact["gates"]["dev_deployment"], "NOT_PERFORMED")
+        self.assertEqual(impact["gates"]["customer_release"], "OPEN_NOT_APPROVED")
+        self.assertIn("historical impact remains unchanged", impact["detail"])
+        self.assertIn(
+            "https://github.com/danielwauer-maker/bcsentinel/commit/"
+            "e9a5bcd912f01e41a076810cd395643eb915ff40",
+            impact["refs"],
+        )
+        self.assertEqual(len(self.data["work_items"]), 15)
+        self.assertEqual(self.data["observed_gates"]["fiverr"], "NO_GO")
+
+    def test_december_10_dev_integration_records_only_confirmed_gates(self):
+        gate = self.data["observed_gates"]["dev_pr223_pr225_integration_20261210"]
+        self.assertEqual(gate["pr_223_merge_sha"], "84a677d6d9bde25d26ad576f77dc7f0c484bdbd1")
+        self.assertEqual(gate["pr_225_merge_sha"], "92f7aa9487979d126f6efcfbb3db61b0b8455d18")
+        self.assertEqual(gate["active_backend_image"], "bcsentinel-dev-backend:pr223-pr225-92f7aa94")
+        self.assertEqual(gate["backend_health"], "PASS_OPERATOR_CONFIRMED")
+        self.assertEqual(gate["ready_endpoint_http"], 200)
+        self.assertEqual(gate["alembic_revision"], "0043_full_report_revisions")
+        self.assertEqual(gate["post_cutover_counts"], {
+            "scans": 3, "findings": 282, "scope_snapshots": 4,
+            "grants": 13, "full_report_revisions": 0,
+        })
+        self.assertEqual(gate["isolated_restore_data_check"], "PASS_OPERATOR_CONFIRMED")
+        self.assertEqual(gate["prior_image_rollback_readiness"], "PASS_OPERATOR_CONFIRMED")
+        self.assertEqual(gate["financial_impact_admin_page_http"], 200)
+        self.assertEqual(set(gate["visible_gl_entries_checks"]), {
+            "GL_ENTRIES_MISSING_DIM1", "GL_ENTRIES_MISSING_DIM2",
+            "GL_ENTRIES_MISSING_BOTH_DIMS",
+        })
+        self.assertFalse(gate["postgres_recreate"])
+        self.assertEqual(set(gate["open_acceptance_gates"]), {
+            "manual_free_full", "validation", "monitoring", "financial_impact_01b",
+            "customer_release", "legal_retention",
+        })
+
+        record = next(row for row in self.data["cross_cutting"]
+                      if row["title"] == "PR #223/#225 · DEV-Integration (2026-12-10)")
+        self.assertEqual(record["gates"]["customer_release"], "OPEN_NOT_APPROVED")
+        self.assertEqual(record["gates"]["legal_retention"], "OPEN_NOT_APPROVED")
+        self.assertEqual(len(self.data["work_items"]), 15)
+        self.assertEqual(self.data["observed_gates"]["fiverr"], "NO_GO")
+
     def test_new_dev_integration_evidence_never_promotes_to_runtime_approval(self):
         records = {x["title"]: x for x in self.data["cross_cutting"]}
         frontend = records["Frontend #14 · DEV-only Full-v6 viewer integration"]
