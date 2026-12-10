@@ -10,7 +10,72 @@
     "verified_at": "2026-11-11",
     "note": "Immutable original SHA-verified 2026-11-11 Excel baseline, NOT reimported/reconciled on 2026-11-12. PR CI and report host checks never create Excel or project-store approvals."
   },
-  "reviewed_at": "2026-12-08",
+  "reviewed_at": "2026-12-10",
+  "rev_concurrency_04": {
+    "status": "ready_for_controlled_dev_integration_review",
+    "detail": "Based on 1b480e0: isolated PostgreSQL 15/Alembic 0043 full suite passed twice, 51 tests each, zero skips; second database freshly migrated. HTTP 409 preserves all populated scan, scope, revision, archive, grant, execution, identity, exception and validation evidence. Guard-first mixed reconciliation tested with observed blocking and concurrent revision commit and rollback. E unsupported by confirmed-scope protection. No customer or production release; provenance, retention and renderer approvals remain separate.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_concurrency_03": {
+    "status": "blocked",
+    "detail": "Based on 2bf9734: deletion preflight returns locked existing IDs; HTTP responses no longer claim concurrent duplicate deletion. Isolated PostgreSQL 15/Alembic 0043: 48 tests passed without skips, including four HTTP delete/reconciliation race orders, simultaneous protected mixed reconciliations, and revision-first commit/rollback plus guard-first revision commit. Focused SQLite HTTP/scan/admin/legacy/free/full/v6/validation/monitoring regression: 72 passed. Complete evidence coverage of all protected relationship types and guard-first mixed-candidate race remain open. No DEV/PROD access, deployment or customer approval.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_concurrency_02": {
+    "status": "blocked",
+    "detail": "Based on aea7e5d: migration-cycle tests use a separately migrated disposable database and committing concurrency fixtures use unique IDs. Full PostgreSQL 15/Alembic 0043 suite: 43 passed twice on fresh instances and 43 passed in reverse order, no skips. Concurrent HTTP delete/delete, reconcile/delete and overlapping reconcile/reconcile passed for one unprotected candidate; SQLAlchemy warns that the second delete matched zero rows while both responses are HTTP 200. Revision-before-reconcile and mixed candidates returned 409 without partial deletion; reverse ordering and full evidence coverage remain open. No production code, DEV/PROD access, deployment or customer approval.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_concurrency_01": {
+    "status": "blocked",
+    "detail": "Four previously deselected tests each passed individually on isolated PostgreSQL 15.19/Alembic 0043. Full combined run without exclusions: 36 passed, one failed, two setup errors, zero skipped; committed fixture data left a nonempty revision table and duplicate fixed tenant ID. Three additional guard-level commit/rollback tests passed; the actual competing deletion and reconciliation matrix A-G remains incomplete. The real HTTP revision-before-delete test passed but did not compare all evidence. No production code changed and no DEV integration recommendation.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_integration_02": {
+    "status": "blocked",
+    "detail": "Revision envelopes now require backend_reconciled at creation and read. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected, including persisted synthetic 95-finding workflow and invalid/missing/unknown/rehashed manipulated reconciliation status. 49 focused legacy/v6/Free/Validation/Monitoring SQLite tests passed. Deletion concurrency remains open; no DEV integration or customer release.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_integration_01": {
+    "status": "blocked",
+    "detail": "Candidate eb9e058: 35 isolated PostgreSQL 15 Alembic-backed tests passed, four deselected; 72 focused SQLite tests passed. Complete concurrent deletion/reconciliation matrix remains open, and unreconciled v6 status is not explicitly rejected by revision workflow. A previously reported DEV-copy restore/migration was not independently verified in this run. No deployment or customer acceptance.",
+    "reference": "docs/audits/REV_INTEGRATION_01.md"
+  },
+  "rev_lifecycle_01": {
+    "status": "blocked",
+    "detail": "Scan/tenant deletion preflight now protects all scopes, report archives/grants, scan evidence and validation scope bindings. Isolated PostgreSQL 15/Alembic 0043: 35 tests passed, four deselected; isolated SQLite HTTP/scan/admin/Free: 31 passed. Full concurrent committed deletion/reconciliation matrix and Full/Validation/Monitoring regressions remain incomplete. DEV migration remains NO-GO without target restore evidence.",
+    "reference": "docs/audits/REV_LIFECYCLE_01.md"
+  },
+  "rev_retention_03b": {
+    "status": "blocked",
+    "detail": "On isolated PostgreSQL 15/Alembic 0043, scan deletion with an existing confirmed scope but no revision raised FK 23503 assessment_scope_snapshots_scan_id_fkey; that exact conflict is now rolled back and translated to 409 SCAN_SCOPE_RETENTION_PROTECTED. Two real HTTP tests passed, including a delete blocked by an uncommitted revision until commit. 34 PostgreSQL persistence/retention tests passed, four separately managed tests deselected; 23 scan/admin/HTTP tests passed on isolated SQLite. Delete-wins, both concurrent reconciliation cases, and two overlapping delete calls remain untested; no complete parallel gate or DEV migration approval."
+  },
+  "rev_retention_03a": {
+    "status": "blocked",
+    "detail": "Isolated PostgreSQL 15/Alembic 0043: 33 persistence/retention tests passed, including observed pg_blocking_pids for in-flight revision commit and rollback and scan preflight lock followed by insert and rollback. 23 scan/admin/HTTP tests passed on isolated SQLite. Concurrent actual delete commit, parallel reconciliation and simultaneous deletion/reconciliation HTTP operations remain unverified. No DEV/PROD migration or release."
+  },
+  "rev_retention_02": {
+    "status": "blocked",
+    "detail": "DEV migration gate NO-GO: 23 isolated SQLite HTTP/scan/admin tests passed; Alembic through 0043 and 30 PostgreSQL persistence/retention tests passed; one limited two-session revision-before-delete-guard test passed. Other deletion race orderings and tested backup/restore remain open. No DEV or PROD access or deployment.",
+    "reference": "docs/audits/REV_RETENTION_02_DEV_GATE.md"
+  },
+  "rev_retention_01": {
+    "status": "code_candidate",
+    "detail": "Controlled preflight protects scan deletion, reconciliation and admin tenant deletion; a scope guard is available for future deletion paths. On isolated Alembic-0043 PostgreSQL 15, 30 focused persistence/retention tests passed; 22 scan/admin regression tests passed on isolated SQLite. Full HTTP authorization, deletion race and legal retention lifecycle remain open. No deployment or production acceptance.",
+    "reference": "docs/audits/REV_RETENTION_01.md"
+  },
+  "rev_impl_01b_8": {
+    "status": "ready_for_internal_revision_integration_review",
+    "detail": "Isolated PostgreSQL 15 via Alembic 0043: 26 persistence/integrity tests and one separate full-workflow concurrency test passed. The latter covers identical and conflicting same-key requests, separate keys, single calculation and stable retry. Archive/grant snapshots survived migration and workflow creation; triggers remained active after corruption tests. 51 focused builder, legacy Executive, Free, v6, scope, Validation and Monitoring tests passed on isolated SQLite. Caller-supplied catalog hash is not bound to the actual catalog; provenance, retention, full field audit and UI/PDF remain open. No customer or production release."
+  },
+  "rev_impl_01b_builder": {
+    "status": "blocked",
+    "detail": "Internal executive-revision-v1 and full-v6-revision-v1 represent unestablished savings as null with no numeric savings KPI. 52 focused SQLite tests passed across builder, legacy Executive, Free, v6, scope, Validation and Monitoring; two builder tests passed on isolated PostgreSQL 15 including synthetic 95 findings and scope exclusion cases. Full field consistency, UI/PDF support and provenance remain open; no customer runtime acceptance."
+  },
+  "rev_impl_01a": {
+    "status": "ready_for_integration_review",
+    "detail": "Isolated PostgreSQL 15: 19 revision database tests and six integrity unit tests passed. Two independent concurrent transactions with matching and differing payloads produced one revision per key and the expected conflict; migration 0043 downgrade refusal, empty upgrade/downgrade/upgrade, and preservation of Full/Validation/Monitoring archives and grants were checked. Retention and deletion policy remain a production blocker; no customer API, runtime acceptance or deployment."
+  },
   "work_items": [
     {
       "id": "1.01",
@@ -390,9 +455,45 @@
         "https://github.com/danielwauer-maker/bcsentinel/pull/225",
         "https://github.com/danielwauer-maker/bcsentinel/commit/e9a5bcd912f01e41a076810cd395643eb915ff40"
       ]
+    },
+    {
+      "title": "PR #223/#225 · DEV-Integration (2026-12-10)",
+      "status": "dev_integrated_backend_and_admin_technical_pass_acceptance_open",
+      "recorded_at": "2026-12-10",
+      "source_kind": "github_verified_merge_metadata_plus_operator_confirmed_dev_cutover",
+      "detail": "PR #223 merged to staging at 84a677d6d9bde25d26ad576f77dc7f0c484bdbd1; PR #225 merged at 92f7aa9487979d126f6efcfbb3db61b0b8455d18. Operator-confirmed DEV state: backend image bcsentinel-dev-backend:pr223-pr225-92f7aa94 active and healthy; /health/ready HTTP 200; PostgreSQL at 0043_full_report_revisions; snapshot counts 3 scans, 282 findings, 4 scope snapshots, 13 grants, 0 full-report revisions. Fresh backup SHA-256 verified; the digest was not provided in this evidence update. Isolated restore/data checks and rollback test of the prior image, including HTTP readiness, passed. Financial-Impact admin page HTTP 200 and all three GL_ENTRIES_MISSING checks visible. No PostgreSQL recreate. DEV observations are operator-confirmed, not independently queried by this evidence update.",
+      "gates": {
+        "pr_223_merge": "PASS_MERGED_TO_STAGING",
+        "pr_225_merge": "PASS_MERGED_TO_STAGING",
+        "dev_backend_image_and_readiness": "PASS_OPERATOR_CONFIRMED",
+        "database_revision": "0043_full_report_revisions",
+        "post_cutover_data_snapshot": {
+          "scans": 3,
+          "findings": 282,
+          "scope_snapshots": 4,
+          "grants": 13,
+          "full_report_revisions": 0
+        },
+        "backup_sha256_and_isolated_restore": "PASS_OPERATOR_CONFIRMED_DIGEST_NOT_RECORDED_HERE",
+        "prior_image_rollback_and_readiness": "PASS_OPERATOR_CONFIRMED",
+        "financial_impact_admin_and_gl_entries_visibility": "PASS_OPERATOR_CONFIRMED",
+        "postgres_recreate": "NOT_PERFORMED",
+        "manual_free_full_acceptance": "OPEN",
+        "validation_acceptance": "OPEN",
+        "monitoring_acceptance": "OPEN",
+        "financial_impact_01b": "OPEN",
+        "customer_release": "OPEN_NOT_APPROVED",
+        "legal_retention": "OPEN_NOT_APPROVED"
+      },
+      "refs": [
+        "https://github.com/danielwauer-maker/bcsentinel/pull/223",
+        "https://github.com/danielwauer-maker/bcsentinel/commit/84a677d6d9bde25d26ad576f77dc7f0c484bdbd1",
+        "https://github.com/danielwauer-maker/bcsentinel/pull/225",
+        "https://github.com/danielwauer-maker/bcsentinel/commit/92f7aa9487979d126f6efcfbb3db61b0b8455d18"
+      ]
     }
   ],
-  "review_scope": "GitHub commit SHAs, PR merge events, exact ancestry/blob comparison, Actions outcomes, and user-provided screenshots; no direct SSH runtime audit and no live dashboard 8092 access. Existing historical items remain unchanged unless separately revalidated. Plus operator-provided 2026-11-13T22:54:12Z DEV readonly host inventory and independently inspected frontend DEV deploy workflow run #43524633599. No backend DEV deployment or BC SaaS acceptance. Operator-provided successful DEV PostgreSQL 15 fresh dump with SHA256 and 66-table isolated restore 2026-11-13T23:44:31Z; no migration or backend deployment performed. Operator-provided isolated 0040->0041 successful 66->68 table rehearsal; base64 decode warning recorded and no live deploy approval. Plus operator-provided controlled DEV backend migration 0040->0041 and release output 2026-11-14T00:29Z, source caf245b23a74, pre-upgrade backup SHA256 85a522fa..., backend switch and public smoke PASS; no authenticated E2E. Independent operator postrelease container/image/migration/HTTP output shows new backend healthy on DEV with 0041 and rollback container exited; still no BC SaaS or report E2E evidence. 2026-11-16 operator-provided DEV nginx cutover evidence: local three-round anonymous dashboard/exact/API/media HTTP 401; internal auth 404; 8092 proxy-token authorized HTTP 200 and anonymous 401; browser screenshots show dashboard/team/media under DEV admin prefix and 15 media assets from three sources, with previews unavailable. This supports DEV admin-route functional operation, not a complete admin role security audit, authenticated API E2E, image digest, or BC27 runtime acceptance. 2026-11-16 operator-provided exact-SHA AI-PM 2.4 DEV dashboard 8092 cutover result: image 1ccd607e8755 running; project store and radar each 85 tasks (61 Fiverr/24 SaaS); GitHub observation loaded; auth, radar routes, BC27 next, latest backend evidence and fail-closed Fiverr checks PASS; rollback image retained. No claim of browser visual acceptance, independent server inspection, CI-to-task approvals, or BC27 manual runtime PASS. 2026-11-16 operator-provided 2.5 image-only DEV cutover: image bcsentinel-ai-pm25-evidence:61d1d27caed3 on 8092; data mounts and auth preserved; project store/radar/progress all 85 tasks; 13 groups; verified Excel plan 287h; only 3 dated timeline events; actual labor hours unknown; all reported validation checks PASS. Nginx and PROD unchanged; BC27/Fiverr NO_GO; no browser visual acceptance yet. 2026-11-16 AI-PM 2.6 compact dashboard and manual cumulative sprint-minutes implementation PR #201 merged to staging 7f249c70; 3 relevant CI checks PASS; read-only and auth regressions passed. Existing 2.5 remains live 8092 until isolated 2.6 DB/POST testing, explicit image-only cutover, and operator UI review. No timesheets backfilled; no BC27 release or Fiverr GO. 2026-11-16 AI-PM 2.7 canonical current project snapshot PR #202 staged source merge f46e77c5162; all 3 checks passed. Replaces rendered stale BC27 historic Excel title with source-v1.0.2.60 next step; depicts 11 scope areas from curated evidence. Does not imply full 85-task reconciliation, real BC27 execution or DEV deploy. Fiverr NO_GO. 2026-11-19 operator-provided BC29 Sandbox screenshot and DEV SQL evidence adds an isolated positive-path E2E PASS for FULL-DATA-04 and QA-SCAN-02 as recorded in their dedicated sections; historic review statements reflect their dates. This does not represent independent server access, Free/Validation/Monitoring runtime acceptance, upgrade persistence, report acceptance, or Fiverr Go-Live approval. Focused evidence refresh dated 2026-12-08 covers only Draft PRs #223 and #225. The existing work_items and unrelated release/runtime gates were not re-reviewed or promoted.",
+  "review_scope": "GitHub commit SHAs, PR merge events, exact ancestry/blob comparison, Actions outcomes, and user-provided screenshots; no direct SSH runtime audit and no live dashboard 8092 access. Existing historical items remain unchanged unless separately revalidated. Plus operator-provided 2026-11-13T22:54:12Z DEV readonly host inventory and independently inspected frontend DEV deploy workflow run #43524633599. No backend DEV deployment or BC SaaS acceptance. Operator-provided successful DEV PostgreSQL 15 fresh dump with SHA256 and 66-table isolated restore 2026-11-13T23:44:31Z; no migration or backend deployment performed. Operator-provided isolated 0040->0041 successful 66->68 table rehearsal; base64 decode warning recorded and no live deploy approval. Plus operator-provided controlled DEV backend migration 0040->0041 and release output 2026-11-14T00:29Z, source caf245b23a74, pre-upgrade backup SHA256 85a522fa..., backend switch and public smoke PASS; no authenticated E2E. Independent operator postrelease container/image/migration/HTTP output shows new backend healthy on DEV with 0041 and rollback container exited; still no BC SaaS or report E2E evidence. 2026-11-16 operator-provided DEV nginx cutover evidence: local three-round anonymous dashboard/exact/API/media HTTP 401; internal auth 404; 8092 proxy-token authorized HTTP 200 and anonymous 401; browser screenshots show dashboard/team/media under DEV admin prefix and 15 media assets from three sources, with previews unavailable. This supports DEV admin-route functional operation, not a complete admin role security audit, authenticated API E2E, image digest, or BC27 runtime acceptance. 2026-11-16 operator-provided exact-SHA AI-PM 2.4 DEV dashboard 8092 cutover result: image 1ccd607e8755 running; project store and radar each 85 tasks (61 Fiverr/24 SaaS); GitHub observation loaded; auth, radar routes, BC27 next, latest backend evidence and fail-closed Fiverr checks PASS; rollback image retained. No claim of browser visual acceptance, independent server inspection, CI-to-task approvals, or BC27 manual runtime PASS. 2026-11-16 operator-provided 2.5 image-only DEV cutover: image bcsentinel-ai-pm25-evidence:61d1d27caed3 on 8092; data mounts and auth preserved; project store/radar/progress all 85 tasks; 13 groups; verified Excel plan 287h; only 3 dated timeline events; actual labor hours unknown; all reported validation checks PASS. Nginx and PROD unchanged; BC27/Fiverr NO_GO; no browser visual acceptance yet. 2026-11-16 AI-PM 2.6 compact dashboard and manual cumulative sprint-minutes implementation PR #201 merged to staging 7f249c70; 3 relevant CI checks PASS; read-only and auth regressions passed. Existing 2.5 remains live 8092 until isolated 2.6 DB/POST testing, explicit image-only cutover, and operator UI review. No timesheets backfilled; no BC27 release or Fiverr GO. 2026-11-16 AI-PM 2.7 canonical current project snapshot PR #202 staged source merge f46e77c5162; all 3 checks passed. Replaces rendered stale BC27 historic Excel title with source-v1.0.2.60 next step; depicts 11 scope areas from curated evidence. Does not imply full 85-task reconciliation, real BC27 execution or DEV deploy. Fiverr NO_GO. 2026-11-19 operator-provided BC29 Sandbox screenshot and DEV SQL evidence adds an isolated positive-path E2E PASS for FULL-DATA-04 and QA-SCAN-02 as recorded in their dedicated sections; historic review statements reflect their dates. This does not represent independent server access, Free/Validation/Monitoring runtime acceptance, upgrade persistence, report acceptance, or Fiverr Go-Live approval. Focused evidence refresh dated 2026-12-08 covers only Draft PRs #223 and #225. The existing work_items and unrelated release/runtime gates were not re-reviewed or promoted. 2026-12-10 update: PR #223/#225 merge SHAs and operator-confirmed DEV cutover, backup/isolated restore, rollback and admin-page observations are recorded in dated DEV integration evidence. Earlier PR #223/#225 records remain historical snapshots. Manual Free/Full, Validation, Monitoring, Financial Impact 01B, customer release and legal retention remain open; work_items and tracker checkbox counts are unchanged. No direct live DEV query was performed in this evidence update.",
   "observed_gates": {
     "source_date": "2026-11-14",
     "source_kind": "operator_controlled_dev_release_log_plus_github_ci",
@@ -805,6 +906,41 @@
       "evidence_dashboard_deployment": "PENDING",
       "prod": "UNCHANGED",
       "fiverr": "NO_GO"
+    },
+    "dev_pr223_pr225_integration_20261210": {
+      "source_date": "2026-12-10",
+      "source_kind": "github_verified_merge_metadata_plus_operator_confirmed_dev_cutover",
+      "pr_223_merge_sha": "84a677d6d9bde25d26ad576f77dc7f0c484bdbd1",
+      "pr_225_merge_sha": "92f7aa9487979d126f6efcfbb3db61b0b8455d18",
+      "active_backend_image": "bcsentinel-dev-backend:pr223-pr225-92f7aa94",
+      "backend_health": "PASS_OPERATOR_CONFIRMED",
+      "ready_endpoint_http": 200,
+      "alembic_revision": "0043_full_report_revisions",
+      "post_cutover_counts": {
+        "scans": 3,
+        "findings": 282,
+        "scope_snapshots": 4,
+        "grants": 13,
+        "full_report_revisions": 0
+      },
+      "fresh_backup_sha256": "VERIFIED_BY_OPERATOR_DIGEST_NOT_INCLUDED",
+      "isolated_restore_data_check": "PASS_OPERATOR_CONFIRMED",
+      "prior_image_rollback_readiness": "PASS_OPERATOR_CONFIRMED",
+      "financial_impact_admin_page_http": 200,
+      "visible_gl_entries_checks": [
+        "GL_ENTRIES_MISSING_DIM1",
+        "GL_ENTRIES_MISSING_DIM2",
+        "GL_ENTRIES_MISSING_BOTH_DIMS"
+      ],
+      "postgres_recreate": false,
+      "open_acceptance_gates": [
+        "manual_free_full",
+        "validation",
+        "monitoring",
+        "financial_impact_01b",
+        "customer_release",
+        "legal_retention"
+      ]
     }
   },
   "sprint401_sync": {

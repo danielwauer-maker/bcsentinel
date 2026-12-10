@@ -122,3 +122,10 @@ class ExecutiveReport(BaseModel):
     recommended_actions: List[str] = Field(default_factory=list)
     priority_matrix: List[ReportPriorityItem] = Field(default_factory=list)
     next_steps: List[str] = Field(default_factory=list)
+
+
+class RevisionExecutiveReport(ExecutiveReport):
+    """Internal revision contract; no unsubstantiated savings estimate."""
+    contract_version: str = "executive-revision-v1"
+    potential_saving_eur: None = None
+    savings_status: str = "not_established"

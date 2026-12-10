@@ -716,8 +716,9 @@ def _render_admin_page(
     }
 
     with SessionLocal() as db:
-        ensure_default_issue_costs(db)
-        ensure_default_impact_config(db)
+        if active_section != "issue_costs":
+            ensure_default_issue_costs(db)
+            ensure_default_impact_config(db)
         ensure_default_product_pricing(db)
         ensure_default_product_pricing_matrix(db)
         ensure_default_check_catalog(db)
@@ -726,9 +727,23 @@ def _render_admin_page(
             context["tenants"] = _load_tenant_rows(db)
         elif active_section == "issue_costs":
             context["hourly_rate_eur"] = get_hourly_rate_eur(db)
-            context["issue_impacts"] = db.scalars(
-                select(IssueImpactConfig).order_by(IssueImpactConfig.code.asc())
-            ).all()
+            from app.services.impact_service import get_impact_definition, get_impact_source
+            existing = {row.code: row for row in db.scalars(select(IssueImpactConfig)).all()}
+            catalog = set(db.scalars(select(CheckDefinition.check_id)).all())
+            context["issue_impacts"] = []
+            for code in sorted(catalog | set(existing)):
+                definition = get_impact_definition(db, code)
+                override = existing.get(code)
+                context["issue_impacts"].append({
+                    "code": code, "source": get_impact_source(db, code),
+                    "override_exists": override is not None,
+                    "effective": definition,
+                    "title": override.title if override else definition.title,
+                    "minutes_per_occurrence": override.minutes_per_occurrence if override else definition.minutes_per_occurrence,
+                    "probability": override.probability if override else definition.probability,
+                    "frequency_per_year": override.frequency_per_year if override else definition.frequency_per_year,
+                    "is_active": override.is_active if override else True,
+                })
         elif active_section == "check_catalog":
             checks = db.scalars(
                 select(CheckDefinition)
@@ -1666,6 +1681,8 @@ def delete_tenant(tenant_id: str, admin_username: str = Depends(require_admin)):
         if tenant is None:
             raise HTTPException(status_code=404, detail="Tenant not found.")
 
+        from app.services.revision_retention_service import protect_tenant_deletion
+        protect_tenant_deletion(db, tenant_id)
         log_admin_event(
             db,
             admin_username=admin_username,

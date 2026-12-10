@@ -52,7 +52,8 @@ class CurrentEvidenceTests(unittest.TestCase):
             self.assertNotIn(item["status"], ("approved", "go_live", "completed", "dev_accepted"))
 
     def test_december_8_pr_evidence_keeps_unverified_gates_open(self):
-        self.assertEqual(self.data["reviewed_at"], "2026-12-08")
+        # These entries are immutable dated snapshots; the dashboard review can advance.
+        self.assertEqual(self.data["reviewed_at"], "2026-12-10")
         self.assertIn("covers only Draft PRs #223 and #225", self.data["review_scope"])
         records = {row["title"]: row for row in self.data["cross_cutting"]}
 
@@ -79,6 +80,38 @@ class CurrentEvidenceTests(unittest.TestCase):
             "e9a5bcd912f01e41a076810cd395643eb915ff40",
             impact["refs"],
         )
+        self.assertEqual(len(self.data["work_items"]), 15)
+        self.assertEqual(self.data["observed_gates"]["fiverr"], "NO_GO")
+
+    def test_december_10_dev_integration_records_only_confirmed_gates(self):
+        gate = self.data["observed_gates"]["dev_pr223_pr225_integration_20261210"]
+        self.assertEqual(gate["pr_223_merge_sha"], "84a677d6d9bde25d26ad576f77dc7f0c484bdbd1")
+        self.assertEqual(gate["pr_225_merge_sha"], "92f7aa9487979d126f6efcfbb3db61b0b8455d18")
+        self.assertEqual(gate["active_backend_image"], "bcsentinel-dev-backend:pr223-pr225-92f7aa94")
+        self.assertEqual(gate["backend_health"], "PASS_OPERATOR_CONFIRMED")
+        self.assertEqual(gate["ready_endpoint_http"], 200)
+        self.assertEqual(gate["alembic_revision"], "0043_full_report_revisions")
+        self.assertEqual(gate["post_cutover_counts"], {
+            "scans": 3, "findings": 282, "scope_snapshots": 4,
+            "grants": 13, "full_report_revisions": 0,
+        })
+        self.assertEqual(gate["isolated_restore_data_check"], "PASS_OPERATOR_CONFIRMED")
+        self.assertEqual(gate["prior_image_rollback_readiness"], "PASS_OPERATOR_CONFIRMED")
+        self.assertEqual(gate["financial_impact_admin_page_http"], 200)
+        self.assertEqual(set(gate["visible_gl_entries_checks"]), {
+            "GL_ENTRIES_MISSING_DIM1", "GL_ENTRIES_MISSING_DIM2",
+            "GL_ENTRIES_MISSING_BOTH_DIMS",
+        })
+        self.assertFalse(gate["postgres_recreate"])
+        self.assertEqual(set(gate["open_acceptance_gates"]), {
+            "manual_free_full", "validation", "monitoring", "financial_impact_01b",
+            "customer_release", "legal_retention",
+        })
+
+        record = next(row for row in self.data["cross_cutting"]
+                      if row["title"] == "PR #223/#225 · DEV-Integration (2026-12-10)")
+        self.assertEqual(record["gates"]["customer_release"], "OPEN_NOT_APPROVED")
+        self.assertEqual(record["gates"]["legal_retention"], "OPEN_NOT_APPROVED")
         self.assertEqual(len(self.data["work_items"]), 15)
         self.assertEqual(self.data["observed_gates"]["fiverr"], "NO_GO")
 
