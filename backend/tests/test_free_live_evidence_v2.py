@@ -175,9 +175,29 @@ def test_valid_report_exchange_and_aggregate_allowlist(client, seed):
     assert report.metrics.risk_areas.value[0].area == "finance"
     assert report.metrics.impact_band.value == "medium"
     assert report.test_data.status == "unknown"
-    for private in (PRIVATE_TEXT, FINDING_CODE, PASS_CODE, SKIP_CODE, "estimated_impact_eur",
-                    "affected_records", "exception_scope", "payload_sha256", "access_token"):
+    for private in (PRIVATE_TEXT, FINDING_CODE, PASS_CODE, SKIP_CODE, code, exchange.json()["access_token"]):
         assert private not in response.text
+    assert response.json()["metrics"]["impact_band"] == {
+        "value": "medium", "quality": "derived", "source": "scan_issues.estimated_impact_eur",
+        "calculation_version": "free-live-evidence-v2",
+    }
+
+    def assert_no_restricted_fields(value):
+        if isinstance(value, dict):
+            forbidden = {"estimated_impact_eur", "amount", "impact_eur", "finding_id", "title",
+                         "recommendation_preview", "affected_records", "exception_scope", "payload_sha256",
+                         "access_token", "token", "check_code", "finding_code"}
+            assert forbidden.isdisjoint(value)
+            for child in value.values():
+                assert_no_restricted_fields(child)
+        elif isinstance(value, list):
+            for child in value:
+                assert_no_restricted_fields(child)
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            assert value != 6000.0  # Synthetic per-finding monetary amount.
+            assert not isinstance(value, float)
+
+    assert_no_restricted_fields(response.json())
 
 
 def test_nested_metric_types_survive_response_serialization(client, seed):
@@ -285,7 +305,10 @@ def test_invalid_observations_fail_closed(client, seed, change):
     _, token = seed(mutate_execution=change)
     response = _get(client, token)
     assert response.status_code == 409
-    assert response.json() == {"detail": "FREE_REPORT_EVIDENCE_INVALID"}
+    assert response.json()["detail"] == "FREE_REPORT_EVIDENCE_INVALID"
+    assert set(response.json()) == {"detail", "request_id"}
+    assert response.json()["request_id"]
+    assert response.json()["request_id"] == response.headers["X-Request-Id"]
 
 
 @pytest.mark.parametrize("change", [
