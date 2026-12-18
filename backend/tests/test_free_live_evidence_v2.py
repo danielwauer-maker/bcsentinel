@@ -180,6 +180,22 @@ def test_valid_report_exchange_and_aggregate_allowlist(client, seed):
         assert private not in response.text
 
 
+def test_nested_metric_types_survive_response_serialization(client, seed):
+    _, token = seed(auto=True, score=0)
+    response = _get(client, token)
+    assert response.status_code == 200
+    report = FreeLiveEvidence.model_validate_json(response.text)
+    finance = next(module for module in report.scope.modules if module.code == "finance")
+    assert finance.enabled_for_scan.value is True
+    assert finance.usage.value == "active"
+    assert finance.included_in_auto_score.value is True
+    assert report.metrics.data_health_score.value == 0
+    assert report.metrics.severity.value.high == 1
+    assert report.metrics.risk_areas.value[0].area == "finance"
+    assert report.metrics.impact_band.value == "medium"
+    assert FreeLiveEvidence.model_validate_json(report.model_dump_json()) == report
+
+
 def test_evidence_from_existing_authenticated_start_and_sync(client, tenant_factory, auth_header_factory, monkeypatch):
     from test_product_licensing_p0 import _deep_scan_payload
     from test_scan_expectation_start import CHECK_A, COMPANY as ingest_company, _bind, _request

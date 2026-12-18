@@ -3,11 +3,11 @@
 from collections import Counter, defaultdict
 from datetime import datetime
 import math
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from app.schemas.free_live_evidence import (
     AutoScopeEvidence, EvidenceIdentity, FreeLiveEvidence, FreeMetrics, ImpactBand,
-    Metric, ModuleEvidence, Quality, RiskArea, SeverityCounts, TestDataEvidence,
+    ModuleEvidence, Quality, RiskArea, SeverityCounts, TestDataEvidence,
 )
 from app.services.assessment_scope_service import ISSUE_AREA_ALIASES, SUPPORTED_STANDARD_MODULES
 from app.services.free_live_evidence_validation import BoundScanEvidence, COMPLETED, utc
@@ -23,15 +23,16 @@ PROFILE_COLUMNS = (
 )
 
 
-def _metric(value: T | None, quality: Quality, source: str | None = None, version: str | None = None) -> Metric[T]:
-    return Metric(value=value, quality=quality, source=source, calculation_version=version)
+def _metric(value: T | None, quality: Quality, source: str | None = None, version: str | None = None) -> dict[str, Any]:
+    # Let the containing schema construct its own parametrized Metric type.
+    return {"value": value, "quality": quality, "source": source, "calculation_version": version}
 
 
-def _derived(value: T, source: str) -> Metric[T]:
+def _derived(value: T, source: str) -> dict[str, Any]:
     return _metric(value, "derived", source, PROJECTION_VERSION)
 
 
-def _scope(bound: BoundScanEvidence) -> tuple[AutoScopeEvidence, Metric[int]]:
+def _scope(bound: BoundScanEvidence) -> tuple[AutoScopeEvidence, dict[str, Any]]:
     snapshot = bound.auto_scope
     if snapshot is None and bound.expectation is None:
         return AutoScopeEvidence(
@@ -75,7 +76,7 @@ def _scope(bound: BoundScanEvidence) -> tuple[AutoScopeEvidence, Metric[int]]:
     return scope, score
 
 
-def _profile(bound: BoundScanEvidence) -> Metric[int]:
+def _profile(bound: BoundScanEvidence) -> dict[str, Any]:
     scan = bound.scan
     counts = [getattr(scan, column) for column in PROFILE_COLUMNS]
     source = "scans.total_records+profile_columns"
@@ -126,7 +127,7 @@ def _aggregate_findings(bound: BoundScanEvidence):
     return finding_count, severity, occurrences, _metric(None, "ambiguous", "scan_issues.category"), _impact_band(bound)
 
 
-def _impact_band(bound: BoundScanEvidence) -> Metric[ImpactBand]:
+def _impact_band(bound: BoundScanEvidence) -> dict[str, Any]:
     source = "scan_issues.estimated_impact_eur"
     values = [issue.estimated_impact_eur for issue in bound.issues]
     if any(value is None or not math.isfinite(value) or value < 0 for value in values):
