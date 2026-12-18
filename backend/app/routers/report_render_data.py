@@ -19,11 +19,14 @@ from app.core.settings import settings
 from app.db import SessionLocal
 from app.models import Scan, Tenant
 from app.routers.membership_admin import _tenant_user_principal
+from app.schemas.free_live_evidence import FreeLiveEvidence
 from app.services.free_health_report_service import build_free_health_report
+from app.services.free_live_evidence_service import project_free_live_evidence
+from app.services.free_live_evidence_validation import InvalidFreeEvidence, load_bound_scan_evidence
 from app.services.quick_assessment_access_service import build_quick_assessment_access_snapshot
 from app.services.quick_assessment_report_service import build_quick_assessment_report
 from app.services.executive_report_v2_service import build_executive_report
-from app.services.product_license_service import build_product_access_snapshot
+from app.services.product_license_service import build_product_access_snapshot, is_original_free_scan
 from app.services.validation_report_service import build_validation_report
 from app.services.monitoring_report_service import build_monitoring_report
 from app.services.tenant_access_service import enforce_tenant_is_active
@@ -139,6 +142,38 @@ def _build_authorized_report(db, tenant: Tenant, scan_id: str, variant: ReportVa
             raise HTTPException(status_code=402, detail="Monitoring access required.")
         return build_monitoring_report(db, tenant, scan_id)
     raise HTTPException(status_code=404, detail="Unsupported report.")
+
+
+@router.get("/free/{scan_id}/evidence/v2", response_model=FreeLiveEvidence)
+def read_free_evidence_v2(
+    scan_id: str,
+    response: Response,
+    company_id: str = Query(min_length=32, max_length=64),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> FreeLiveEvidence:
+    """The evidence contract accepts only the existing Free-scoped bearer."""
+    cache_headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
+    response.headers.update(cache_headers)
+    if not settings.ACCESS_MODEL_V2_ENABLED:
+        raise HTTPException(404, "Report variant unavailable.", headers=cache_headers)
+    tenant_id = verify_scoped_session(authorization, scan_id=scan_id, company_id=company_id, variant="free")
+    if tenant_id is None:
+        raise HTTPException(401, "Free report authorization required.", headers=cache_headers)
+
+    with SessionLocal() as db:
+        enforce_tenant_is_active(db, tenant_id)
+        scan = _require_company_scan(db, tenant_id, scan_id, company_id)
+        tenant = db.scalar(select(Tenant).where(Tenant.tenant_id == tenant_id))
+        if tenant is None:
+            raise HTTPException(404, "Report not found.", headers=cache_headers)
+        company = require_report_company(tenant, scan)
+        if not is_original_free_scan(db, tenant_id, scan_id):
+            raise HTTPException(404, "Free Report not found.", headers=cache_headers)
+        try:
+            evidence = load_bound_scan_evidence(db, scan, tenant_id=tenant_id, company_id=company)
+        except InvalidFreeEvidence:
+            raise HTTPException(409, "FREE_REPORT_EVIDENCE_INVALID", headers=cache_headers) from None
+        return project_free_live_evidence(evidence, company)
 
 
 @router.get("/{variant}/{scan_id}", response_model=ReportRenderEnvelope)
