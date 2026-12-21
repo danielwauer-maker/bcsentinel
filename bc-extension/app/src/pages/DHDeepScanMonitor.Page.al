@@ -450,6 +450,23 @@
                 end;
             }
 
+            action(OpenFullArchiveFindings)
+            {
+                Caption = 'Full Assessment Findings';
+                ApplicationArea = All;
+                Image = ViewDetails;
+                Visible = ShowFullReport;
+                ToolTip = 'View the archived findings for the confirmed Full Assessment. Active product access is required.';
+
+                trigger OnAction()
+                var
+                    FindingsPage: Page "DH Full Archive Findings";
+                begin
+                    FindingsPage.SetScanId(Rec."Run ID");
+                    FindingsPage.RunModal();
+                end;
+            }
+
             action(OpenFullReportV6)
             {
                 Caption = 'Review Scope / Full Assessment';
