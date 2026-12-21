@@ -411,8 +411,14 @@
                 var
                     AccessGuard: Codeunit "DH Access Guard";
                     FindingsPage: Page "DH Deep Scan Findings List";
+                    ArchiveFindingsPage: Page "DH Full Archive Findings";
                 begin
                     AccessGuard.EnsureIssuesAccess();
+                    if ShowFullReport then begin
+                        ArchiveFindingsPage.SetScanId(Rec."Run ID");
+                        ArchiveFindingsPage.RunModal();
+                        exit;
+                    end;
                     if Rec."Entry No." = 0 then
                         Error(NoDeepScanRunAvailableLbl);
 
