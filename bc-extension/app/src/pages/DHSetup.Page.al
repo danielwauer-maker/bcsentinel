@@ -12,7 +12,7 @@
         {
             group(OverviewStatus)
             {
-                Caption = 'Overview and Status';
+                Caption = 'Overview';
 
                 field(ConnectionStatusDisplay; ConnectionStatusTxt)
                 {
@@ -33,7 +33,7 @@
                 field(CurrentProductPlanDisplay; ProductAccessTxt)
                 {
                     ApplicationArea = All;
-                    Caption = 'Current Product Plan';
+                    Caption = 'Active Product Access';
                     Editable = false;
                     ToolTip = 'Shows the current product access from the locally stored access snapshot.';
                 }
@@ -70,6 +70,7 @@
                 }
                 field(NextScheduledScanDisplay; Rec."Next Scheduled Scan")
                 {
+                    Visible = CanUseScheduler;
                     ApplicationArea = All;
                     Caption = 'Next Scheduled Scan';
                     Editable = false;
@@ -77,6 +78,7 @@
                 }
                 field(MonitoringEnabledDisplay; Rec."Monitoring Active")
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     Caption = 'Monitoring Enabled';
                     Editable = false;
@@ -87,7 +89,7 @@
 
             group(SubscriptionStatus)
             {
-                Caption = 'Product and Access';
+                Caption = 'Products and Access';
 
                 field(SubscriptionStatusDisplay; SubscriptionStatusTxt)
                 {
@@ -99,6 +101,7 @@
                 }
                 field(ProductAccessDisplay; ProductAccessTxt)
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     Caption = 'Product Access';
                     Editable = false;
@@ -134,6 +137,7 @@
                 }
                 field(DashboardAccessDisplay; Rec.GetDashboardAccessDisplay())
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     Caption = 'Dashboard Access';
                     ToolTip = 'Shows whether Free Dashboard access is unavailable, time-limited, or unlimited.';
@@ -148,6 +152,7 @@
                 }
                 field(PremiumUntil; Rec."Premium Until")
                 {
+                    Visible = ShowProductExpiry;
                     ApplicationArea = All;
                     Caption = 'Product Access Until';
                     Editable = false;
@@ -155,6 +160,7 @@
                 }
                 field(MonitoringUntil; Rec."Monitoring Until")
                 {
+                    Visible = CanUseScheduler;
                     ApplicationArea = All;
                     Caption = 'Monitoring Until';
                     Editable = false;
@@ -162,6 +168,7 @@
                 }
                 field("Last License Check"; Rec."Last License Check")
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     ToolTip = 'Specifies Last Product Access Check.';
                     Editable = false;
@@ -170,7 +177,7 @@
 
             group(ScanConfiguration)
             {
-                Caption = 'Scan Configuration';
+                Caption = 'Analysis Scope';
 
                 field(ActiveModulesSummary; ActiveModulesTxt)
                 {
@@ -1330,6 +1337,7 @@
         ShowSandboxQAScan: Boolean;
         ShowValidationCheckRequiresFreeScore: Boolean;
         CanSelectScanChecks: Boolean;
+        ShowProductExpiry: Boolean;
         CanUseScheduler: Boolean;
         CanEditSchedulerDetails: Boolean;
         CanOpenDashboard: Boolean;
@@ -1571,6 +1579,7 @@
         HasOneTimeAccess: Boolean;
         ScanCheckMgt: Codeunit "DH Scan Check Mgt.";
     begin
+        ShowProductExpiry := Rec."Premium Until" <> 0DT;
         HasCompletedFreeScore := HasCompletedDataHealthScore();
         HasOneTimeAccess :=
             Rec."Premium Enabled" or
