@@ -32,7 +32,7 @@
                 field(DisplayRunId; Rec.GetDisplayRunId())
                 {
                     ApplicationArea = All;
-                    Caption = 'Run ID';
+                    Caption = 'Scan ID';
                     ToolTip = 'Specifies Run ID.';
                     StyleExpr = RunIdStyle;
 
@@ -100,8 +100,8 @@
                 field(ImpactDisplay; ImpactTxt)
                 {
                     ApplicationArea = All;
-                    Caption = 'Impact';
-                    ToolTip = 'Specifies the estimated business impact in local currency.';
+                    Caption = 'Business Impact';
+                    ToolTip = 'Shows qualitative impact for Free scans and modeled financial impact when authorized.';
                 }
 
                 field("Headline"; Rec."Headline")
@@ -135,7 +135,7 @@
         {
             action(OpenDashboardAction)
             {
-                Caption = 'Open Scan';
+                Caption = 'Scan Details';
                 ToolTip = 'Opens the selected scan.';
                 ApplicationArea = All;
                 Image = Navigate;
@@ -148,7 +148,7 @@
 
             action(OpenAllIssues)
             {
-                Caption = 'Open Issues';
+                Caption = 'Open Findings';
                 ToolTip = 'Opens issues for the selected scan.';
                 ApplicationArea = All;
                 Image = List;
