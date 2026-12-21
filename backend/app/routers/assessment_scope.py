@@ -130,6 +130,17 @@ def report_preflight(
             elif confirmed is None or confirmed.confirmed_at_utc is None or confirmed.included_modules_count < 1:
                 full_reason = "ASSESSMENT_SCOPE_NOT_CONFIRMED"
 
+        # A confirmed scope alone does not establish that the Full artifact exists.
+        from app.report_archive_models import ReportArchive
+        full_archive_available = False
+        if full_reason is None:
+            full_archive_available = db.scalar(select(ReportArchive.id).where(
+                ReportArchive.tenant_id == tenant.tenant_id,
+                ReportArchive.company_id == verified_company_id,
+                ReportArchive.scan_id == scan_id,
+                ReportArchive.variant == "full",
+            ).limit(1)) is not None
+
         comparison = None
         if settings.ACCESS_MODEL_V2_ENABLED and latest_scope is not None:
             try:
@@ -159,6 +170,7 @@ def report_preflight(
             "full_report_reason": full_reason,
             # Readiness is scan-bound, not a reusable detail-access grant.
             "full_report_preflight_ready": full_reason is None,
+            "full_archive_available": full_archive_available,
             "validation_comparison": comparison,
         }
 
