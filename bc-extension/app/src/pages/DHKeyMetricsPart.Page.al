@@ -100,9 +100,7 @@
         DeepScanRun.SetRange("Run ID", Rec."Run ID");
         if not DeepScanRun.FindFirst() then
             exit;
-        if not (LowerCase(DeepScanRun."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) then
-            exit;
-        if not AccessGuard.HasFreshCapability('issues_access') then
+        if not AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode") then
             exit;
         LossStyle := 'Unfavorable';
         ROIStyle := GetROIStyle(Rec."ROI");
