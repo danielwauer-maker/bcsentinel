@@ -84,9 +84,9 @@ def test_healthy_active_run_still_blocks_after_backend_reconciliation():
     )[0]
 
     assert deep_path.index("RefreshActiveRunsFromBackend(Setup);") < deep_path.index(
-        "FindUnacceptedRun('', DeepScanRun)"
+        "FindUnacceptedRun(RequestedScanMode, DeepScanRun)"
     )
-    assert deep_path.index("FindUnacceptedRun('', DeepScanRun)") < deep_path.index(
+    assert deep_path.index("FindUnacceptedRun(RequestedScanMode, DeepScanRun)") < deep_path.index(
         "EnsureNoActiveScan();"
     )
     assert "Error(ScanAlreadyRunningErr);" in manager
