@@ -255,38 +255,6 @@
                 end;
             }
 
-            group(HistoryAdministration)
-            {
-                Caption = 'Administration';
-
-                action(ReconcileScanHistory)
-                {
-                    AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
-                    Caption = 'Reconcile Scan History';
-                    ToolTip = 'Compares the Business Central scan history with the backend without deleting records.';
-                    ApplicationArea = All;
-                    Image = RefreshLines;
-
-                    trigger OnAction()
-                    var
-                        Setup: Record "DH Setup";
-                        ApiClient: Codeunit "DH API Client";
-                    begin
-                        EnsureHistoryAdministrationAccess();
-                        if not Setup.Get('SETUP') then
-                            Error(SetupNotFoundErr);
-
-                        if not Confirm(ReconcileQst, false) then
-                            exit;
-
-                        ApiClient.ReconcileScansWithBackend(Setup);
-                        Message(ReconcileMsg);
-                        CurrPage.Update(false);
-                    end;
-                }
-
-            }
-
             action(ShowArchivedScans)
             {
                 Caption = 'Scan Archive';
@@ -447,15 +415,6 @@
         Rec.FilterGroup(0);
         EmptyStateVisible := Rec.IsEmpty();
         CurrPage.Update(false);
-    end;
-
-    local procedure EnsureHistoryAdministrationAccess()
-    var
-        Diagnostics: Codeunit "DH Findings Diagnostics Mgt.";
-        AdminRequiredErr: Label 'BCSentinel administrator permissions are required for this action.';
-    begin
-        if not Diagnostics.ExecutePermission() then
-            Error(AdminRequiredErr);
     end;
 
     local procedure GetBackendDeleteIdFor(var ScanHeader: Record "DH Scan Header"): Code[50]
