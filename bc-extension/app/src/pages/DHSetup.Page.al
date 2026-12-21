@@ -213,7 +213,8 @@
 
             group(ScheduledScans)
             {
-                Caption = 'Scheduled Scans';
+                Caption = 'Scan Scheduling';
+                Visible = CanUseScheduler;
 
                 field(SchedulerNotice; SchedulerNoticeTxt)
                 {
@@ -1058,7 +1059,8 @@
 
             group(SchedulerActions)
             {
-                Caption = 'Scheduler';
+                Caption = 'Scan Scheduling';
+                Visible = CanUseScheduler;
                 Image = Calendar;
 
                 action(EnableScheduler)
@@ -1601,7 +1603,7 @@
         CanOpenLatestReport := LatestCompletedScanExists();
         UpdateSchedulerVisibility();
         ShowBuyFullAnalysis := (Rec."Tenant ID" <> '') and not Rec."Monitoring Active" and not HasOneTimeAccess;
-        ShowBuyValidationCheck := (Rec."Tenant ID" <> '') and not Rec."Monitoring Active" and HasCompletedFreeScore;
+        ShowBuyValidationCheck := (Rec."Tenant ID" <> '') and HasCompletedFreeScore;
         ShowStartMonitoring := (Rec."Tenant ID" <> '') and not Rec."Monitoring Active";
         UpdateRegistrationGuidance();
     end;
