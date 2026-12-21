@@ -5,7 +5,7 @@
     ApplicationArea = All;
     UsageCategory = None;
     Caption = 'BCSentinel Scan Monitor';
-    DataCaptionExpression = Rec."Run ID";
+    DataCaptionExpression = Rec.GetCustomerScanId();
     Editable = false;
     InsertAllowed = false;
     DeleteAllowed = false;
