@@ -81,14 +81,14 @@
                 {
                     ApplicationArea = All;
                     Caption = 'Modules';
-                    ToolTip = 'Specifies completed modules compared with configured modules.';
+                    ToolTip = 'Shows completed modules compared with the total stored for this scan.';
                 }
 
                 field(ChecksDisplay; ChecksTxt)
                 {
                     ApplicationArea = All;
                     Caption = 'Checks';
-                    ToolTip = 'Specifies Checks Count.';
+                    ToolTip = 'Shows the check count stored for this scan.';
                 }
 
                 field("Issues Count"; Rec."Issues Count")
@@ -528,57 +528,21 @@
     local procedure GetModulesText(): Text[30]
     var
         DeepScanRun: Record "DH Deep Scan Run";
-        DisplayModules: Integer;
-        HasDeepRun: Boolean;
-        TotalModules: Integer;
     begin
-        HasDeepRun := FindDeepScanRun(DeepScanRun);
-        if HasDeepRun then begin
-            DisplayModules := DeepScanRun."Completed Modules";
-            if DisplayModules = 0 then
-                DisplayModules := DeepScanRun."Total Modules";
-
-            TotalModules := GetTotalDeepScanModules();
-        end;
-
-        if not HasDeepRun then
+        if not FindDeepScanRun(DeepScanRun) then
             exit('');
-
-        if TotalModules = 0 then
-            TotalModules := 10;
-
-        if DisplayModules = 0 then
-            if Rec."Scan Type" = Rec."Scan Type"::Quick then
-                exit('');
-
-        if (DisplayModules = 0) and (TotalModules = 0) then
-            exit('');
-
-        if TotalModules = 0 then
-            exit(CopyStr(StrSubstNo('%1 / ?', DisplayModules), 1, 30));
-
-        exit(CopyStr(StrSubstNo('%1 / %2', DisplayModules, TotalModules), 1, 30));
+        if DeepScanRun."Total Modules" <= 0 then
+            exit(CopyStr(StrSubstNo('%1 / ?', DeepScanRun."Completed Modules"), 1, 30));
+        exit(CopyStr(StrSubstNo('%1 / %2', DeepScanRun."Completed Modules", DeepScanRun."Total Modules"), 1, 30));
     end;
 
     local procedure GetChecksText(): Text[30]
-    var
-        Setup: Record "DH Setup";
-        ScanCheckMgt: Codeunit "DH Scan Check Mgt.";
-        TotalChecks: Integer;
     begin
-        if Rec."Checks Count" = 0 then
+        // Historical headers do not persist a verified selected-check denominator.
+        // Never reconstruct it from today's configuration.
+        if Rec."Checks Count" <= 0 then
             exit('');
-
-        if Setup.Get('SETUP') then
-            TotalChecks := ScanCheckMgt.GetTotalModuleChecksCount(Setup);
-
-        if TotalChecks = 0 then
-            exit(CopyStr(StrSubstNo('%1 / ?', Rec."Checks Count"), 1, 30));
-
-        if TotalChecks < Rec."Checks Count" then
-            TotalChecks := Rec."Checks Count";
-
-        exit(CopyStr(StrSubstNo('%1 / %2', Rec."Checks Count", TotalChecks), 1, 30));
+        exit(CopyStr(Format(Rec."Checks Count", 0, 9), 1, 30));
     end;
 
     local procedure GetImpactText(): Text[50]
