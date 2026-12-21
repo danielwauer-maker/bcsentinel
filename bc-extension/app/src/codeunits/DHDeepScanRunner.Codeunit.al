@@ -202,6 +202,7 @@ codeunit 53128 "DH Deep Scan Runner"
     [TryFunction]
     local procedure TryApplySyncPostprocessing(var DeepScanRun: Record "DH Deep Scan Run"; SyncResponseText: Text)
     begin
+        ApplySyncImpactBand(DeepScanRun, SyncResponseText);
         ApplySyncCommercials(DeepScanRun, SyncResponseText);
         ApplySyncFindingImpacts(DeepScanRun, SyncResponseText);
         EnsureDashboardHeaderForDeepScan(DeepScanRun);
@@ -2579,6 +2580,33 @@ codeunit 53128 "DH Deep Scan Runner"
         else
             ScanHeader."Premium Available" := false;
         ScanHeader.Modify(true);
+    end;
+
+    local procedure ApplySyncImpactBand(var DeepScanRun: Record "DH Deep Scan Run"; SyncResponseText: Text)
+    var
+        Payload: JsonObject;
+        Metric: JsonObject;
+        Token: JsonToken;
+        Band: Text;
+    begin
+        Clear(DeepScanRun."Impact Band");
+        if Payload.ReadFrom(SyncResponseText) then
+            if Payload.Get('impact_band', Token) then
+                if Token.IsObject() then begin
+                    Metric := Token.AsObject();
+                    if Metric.Get('quality', Token) then
+                        if Token.IsValue() then
+                            if not Token.AsValue().IsNull() then
+                                if Token.AsValue().AsText() = 'derived' then
+                                    if Metric.Get('value', Token) then
+                                        if Token.IsValue() then
+                                            if not Token.AsValue().IsNull() then begin
+                                                Band := Token.AsValue().AsText();
+                                                if Band in ['low', 'medium', 'high', 'very_high'] then
+                                                    DeepScanRun."Impact Band" := CopyStr(Band, 1, MaxStrLen(DeepScanRun."Impact Band"));
+                                            end;
+                end;
+        DeepScanRun.Modify(true);
     end;
 
     local procedure ApplySyncCommercials(var DeepScanRun: Record "DH Deep Scan Run"; SyncResponseText: Text)
