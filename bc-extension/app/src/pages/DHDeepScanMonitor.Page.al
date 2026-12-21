@@ -187,6 +187,19 @@
 
 
 
+            group(QualitativeScanResult)
+            {
+                Caption = 'Scan Result';
+                Visible = ShowQualitativeImpact;
+
+                field(QualitativeImpact; QualitativeImpactTxt)
+                {
+                    ApplicationArea = All;
+                    Caption = 'Business Impact';
+                    ToolTip = 'Specifies the qualitative impact category returned by BCSentinel.';
+                }
+            }
+
             group(ModuleProgress)
             {
                 Caption = 'Module Progress';
@@ -627,6 +640,8 @@
         RatingTxt: Text[30];
         ScannedRecordsValue: Integer;
         ShowFinancialMetrics: Boolean;
+        ShowQualitativeImpact: Boolean;
+        QualitativeImpactTxt: Text[50];
         EstimatedLossValue: Decimal;
         PotentialSavingValue: Decimal;
         EstimatedLossStyle: Text[30];
@@ -894,6 +909,8 @@
         AccessGuard: Codeunit "DH Access Guard";
     begin
         ShowFinancialMetrics := false;
+        ShowQualitativeImpact := false;
+        Clear(QualitativeImpactTxt);
         ScanDateTimeValue := 0DT;
         ScanTypeTxt := '';
         RatingTxt := '';
@@ -913,6 +930,10 @@
         RatingTxt := Rec.Rating;
         RatingStyle := GetRatingStyle(Rec.Rating);
         ScannedRecordsValue := Rec."Total Records";
+        ShowQualitativeImpact := (LowerCase(Rec."Scan Mode") = 'data_health_score') and
+            (Rec.Status = Rec.Status::Completed);
+        if ShowQualitativeImpact then
+            QualitativeImpactTxt := CopyStr(Rec.GetImpactBandText(), 1, MaxStrLen(QualitativeImpactTxt));
         ShowFinancialMetrics := AccessGuard.HasFreshFinancialDisplayAccess(Rec."Scan Mode");
         if ShowFinancialMetrics then begin
             EstimatedLossValue := Rec."Estimated Loss (EUR)";
