@@ -583,12 +583,12 @@
             {
                 Caption = 'Last Scan';
 
-                field(LastScanRunId; LastScanRunIdTxt)
+                field(LastScanRunId; LastScanCustomerIdTxt)
                 {
                     ApplicationArea = All;
                     Caption = 'Last Scan ID';
                     Editable = false;
-                    Visible = false;
+                    Visible = true;
                     ToolTip = 'Specifies the last scan ID.';
                 }
                 field(LastScanDate; LastScanDateValue)
@@ -1366,6 +1366,7 @@
         ModuleScoresNoticeTxt: Text[100];
         LastScheduledScanResultTxt: Text[100];
         LastScanRunIdTxt: Text[50];
+        LastScanCustomerIdTxt: Text[50];
         LastScanDateValue: DateTime;
         LastScanScoreTxt: Text[30];
         LastScanIssuesValue: Integer;
@@ -1539,30 +1540,6 @@
     begin
         RegistrationMessage := ApiClient.RegisterTenant(Rec);
         ApiClient.RefreshLicenseStatus(Rec);
-    end;
-
-    local procedure DeleteScanHistoryForReset()
-    var
-        ApiClient: Codeunit "DH API Client";
-        ScanHeader: Record "DH Scan Header";
-        DeepScanRun: Record "DH Deep Scan Run";
-        ScanTrend: Record "DH Scan Trend";
-    begin
-        ApiClient.ClearBackendScanHistoryForReset(Rec);
-
-        if not ScanHeader.IsEmpty() then
-            ScanHeader.DeleteAll(true);
-
-        if not DeepScanRun.IsEmpty() then
-            DeepScanRun.DeleteAll(true);
-
-        if not ScanTrend.IsEmpty() then
-            ScanTrend.DeleteAll(true);
-
-        Rec."Last Score" := 0;
-        Rec."Last Scan Date" := 0DT;
-        Rec."Data Health Score Completed" := false;
-        Rec."Can Run Data Health Score" := true;
     end;
 
     local procedure RefreshLicenseSilently()
@@ -1877,6 +1854,7 @@
     begin
         Clear(LastRun);
         LastScanRunIdTxt := '';
+        LastScanCustomerIdTxt := '';
         LastScanDateValue := 0DT;
         LastScanScoreTxt := '';
         LastScanIssuesValue := 0;
@@ -1899,6 +1877,7 @@
         ShowNoScanNotice := false;
         ModuleScoresNoticeTxt := '';
         LastScanRunIdTxt := LastRun."Run ID";
+        LastScanCustomerIdTxt := LastRun.GetCustomerScanId();
         LastScanDateValue := LastRun."Requested At";
         if LastRun.Status = LastRun.Status::Completed then begin
             LastScanScoreTxt := StrSubstNo('%1 / 100', LastRun."Deep Score");

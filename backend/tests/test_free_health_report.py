@@ -159,7 +159,8 @@ def test_free_preliminary_uses_full_scan_score_and_findings_even_when_auto_scope
     from app.services.assessment_scope_service import get_or_create_auto_scope
     from app.services.free_health_report_service import build_free_health_report
 
-    tenant_info = tenant_factory(plan="free", license_status="active")
+    # Reproduce the random-ID collision that previously caused a false failure.
+    tenant_info = tenant_factory(plan="free", license_status="active", tenant_id="ten_40009000")
     scan_id = "scan_free_all_standard_modules"
     scan_factory(tenant_id=tenant_info["tenant_id"], scan_id=scan_id)
 
@@ -211,9 +212,20 @@ def test_free_preliminary_uses_full_scan_score_and_findings_even_when_auto_scope
     assert len(report.risk_areas) <= 5
     assert {area.name for area in report.risk_areas} >= {"Finance", "CRM"}
     assert sum(area.issue_count for area in report.risk_areas) == 2
+    payload = report.model_dump(mode="json")
+    assert payload["tenant_id"] == tenant_info["tenant_id"]
+    assert payload["company_label"] == tenant_info["tenant_id"]
+    # Only exempt the two verified identity fields from monetary substring checks.
+    # Finding titles and forbidden field names remain prohibited everywhere.
     output = report.model_dump_json().lower()
-    for forbidden in ("finance finding", "crm finding", "4000", "9000", "estimated_impact_eur"):
+    for forbidden in ("finance finding", "crm finding", "estimated_impact_eur"):
         assert forbidden not in output
+    import json
+    del payload["tenant_id"]
+    del payload["company_label"]
+    content = json.dumps(payload).lower()
+    for forbidden in ("4000", "9000"):
+        assert forbidden not in content
 
 
 def test_free_live_impact_bridge_normalizes_localized_bands_without_exposing_amounts():

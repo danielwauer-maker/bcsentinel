@@ -60,7 +60,12 @@ def test_free_scan_uses_the_scoped_free_grant_until_full_access_is_confirmed():
     for source in (setup_page, monitor, history):
         assert "OpenFreeHealthReport" in source
     assert "ShowFreeReport" in monitor
-    assert "ShowFreeReport" in history
+    history_action = history.split("action(OpenSelectedReport)", 1)[1].split("action(", 1)[0]
+    assert "Links.GetCompletedReportVariant(DeepScanRun)" in history_action
+    assert "'free':" in history_action
+    assert "Links.OpenFreeHealthReport(ScanId);" in history_action
+    assert "Links.ReviewScopeAndOpenFullV6(ScanId);" in history_action
+    assert "Error(ReportUnavailableErr);" in history_action
     assert "'free':\n                ReportLinks.OpenFreeHealthReport(DeepScanRun.\"Run ID\");" in setup_page
 
 

@@ -76,7 +76,7 @@ def test_scan_runtime_writes_use_indirect_codeunit_permissions() -> None:
     run_id_mgt = RUN_ID_MGT_FILE.read_text(encoding="utf-8")
 
     assert 'Permissions = tabledata "DH Setup" = RM;' in dispatcher
-    assert 'Permissions = tabledata "DH Setup" = RM;' in api_client
+    assert 'Permissions = tabledata "DH Setup" = RM, tabledata "DH Scan Header" = RM;' in api_client
     assert 'Permissions = tabledata "DH Setup" = RM;' in run_id_mgt
 
 
@@ -106,15 +106,24 @@ def test_admin_contains_full_bcsentinel_data_permissions() -> None:
     block = _block("BCSENTINEL ADMIN")
     for table_name in (
         "DH Setup",
-        "DH Scan Header",
         "DH Scan Issue",
-        "DH Deep Scan Run",
         "DH Deep Scan Finding",
         "DH Dashboard Issue",
         "DH Issue Exception",
         "DH Issue Action Log",
     ):
         assert f'tabledata "{table_name}" = RIMD' in block
+
+
+def test_scan_history_has_no_direct_delete_permission() -> None:
+    for role in ("BCSENTINEL SCAN", "BCSENTINEL ADMIN", "BCSENTINEL SCHEDULER"):
+        block = _block(role)
+        for table_name in ("DH Scan Header", "DH Deep Scan Run"):
+            match = re.search(rf'tabledata\s+"{table_name}"\s*=\s*([RIMDrimd]+)', block)
+            assert match and match.group(1) == "RIMd", (role, table_name)
+    for role in ("BCSENTINEL SCAN", "BCSENTINEL SCHEDULER", "BCSENTINEL VIEWER"):
+        assert 'codeunit "DH Sandbox Reset Mgt." = X' not in _block(role)
+
 
 
 def test_runtime_method_keeps_super_admin_as_untouched_recovery_anchor() -> None:

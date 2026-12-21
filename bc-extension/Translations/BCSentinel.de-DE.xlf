@@ -3974,7 +3974,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Deep Scan Runs - Control DisplayRunId - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 2477485063 - Control 3699950554 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Run ID</source><target state="translated">Run-ID</target>
+          <source>Scan ID</source><target state="translated">Scan-ID</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Deep Scan Runs - Control DisplayRunId - Property Caption</note>
         </trans-unit>
@@ -3994,7 +3994,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Deep Scan Runs - Control ImpactDisplay - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 2477485063 - Control 2557941892 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Impact</source><target state="translated">Auswirkung</target>
+          <source>Business Impact</source><target state="translated">Geschäftliche Auswirkungen</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Deep Scan Runs - Control ImpactDisplay - Property Caption</note>
         </trans-unit>
@@ -4084,7 +4084,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Deep Scan Runs - Action DeleteSelectedScan - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 2477485063 - Action 2333456897 - Property 1295455071" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Opens issues for the selected scan.</source><target state="translated">Öffnet die Probleme für den ausgewählten Scan.</target>
+          <source>Opens authorized findings for the selected completed scan.</source><target state="translated">Öffnet die freigegebenen Auffälligkeiten des ausgewählten abgeschlossenen Scans.</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Deep Scan Runs - Action OpenAllIssues - Property ToolTip</note>
         </trans-unit>
@@ -7397,6 +7397,54 @@
           <source>Validation Report</source><target state="translated">Validierungsbericht</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Deep Scan Runs - Action OpenValidationReportV2 - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 484476656 - Field 1269301378 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Archive Reason</source><target state="translated">Archivierungsgrund</target>
+        </trans-unit>
+        <trans-unit id="Table 484476656 - Field 860779709 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Archived At</source><target state="translated">Archiviert am</target>
+        </trans-unit>
+        <trans-unit id="Table 484476656 - Field 3607458727 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Archived By</source><target state="translated">Archiviert von</target>
+        </trans-unit>
+        <trans-unit id="Codeunit 3727721143 - Method 3714296929 - NamedType 3708306479" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The scan archive could not be synchronized. Existing archive information has been retained.</source><target state="translated">Das Scan-Archiv konnte nicht synchronisiert werden. Die vorhandenen Archivinformationen wurden beibehalten.</target>
+        </trans-unit>
+        <trans-unit id="Codeunit 3727721143 - Method 3967159065 - NamedType 3994799626" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Invalid scan archive response. Existing archive information has been retained.</source><target state="translated">Ungültige Antwort des Scan-Archivs. Die vorhandenen Archivinformationen wurden beibehalten.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - NamedType 3037505979" size-unit="char" translate="yes" xml:space="preserve">
+          <source>No archived scans are available.</source><target state="translated">Es sind keine archivierten Scans vorhanden.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 2333456897 - Method 1377591017 - NamedType 537045163" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Detailed findings are not available for the selected scan.</source><target state="translated">Für den ausgewählten Scan sind keine detaillierten Auffälligkeiten verfügbar.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 3371694965 - Property 1295455071" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Opens the authorized report for the selected scan.</source><target state="translated">Öffnet den freigegebenen Report für den ausgewählten Scan.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 3371694965 - Method 1377591017 - NamedType 4006822003" size-unit="char" translate="yes" xml:space="preserve">
+          <source>No report is available for the selected scan.</source><target state="translated">Für den ausgewählten Scan ist kein Report verfügbar.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 2871138221 - Property 1295455071" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Returns to the active scan history.</source><target state="translated">Kehrt zur aktiven Scan-Historie zurück.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 2871138221 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Active Scans</source><target state="translated">Aktive Scans</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 324534283 - Property 1295455071" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Shows archived scans without changing their results or report access.</source><target state="translated">Zeigt archivierte Scans an, ohne deren Ergebnisse oder Report-Zugriff zu ändern.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 324534283 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Scan Archive</source><target state="translated">Scan-Archiv</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 2846061068 - Property 1295455071" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Retrieves the current archive status from BCSentinel without changing scan results.</source><target state="translated">Ruft den aktuellen Archivstatus von BCSentinel ab, ohne Scan-Ergebnisse zu ändern.</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 2846061068 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Synchronize Scan Archive</source><target state="translated">Scan-Archiv synchronisieren</target>
+        </trans-unit>
+        <trans-unit id="Page 2477485063 - Action 2846061068 - Method 1377591017 - NamedType 4275983471" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The scan archive has been synchronized.</source><target state="translated">Das Scan-Archiv wurde synchronisiert.</target>
         </trans-unit>
       </group>
         <trans-unit id="Table 2181053114 - Field 1493071731 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">

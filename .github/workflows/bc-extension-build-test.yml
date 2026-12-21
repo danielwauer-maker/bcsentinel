@@ -90,5 +90,6 @@ jobs:
             dist/*.app
             dist/SHA256SUMS
             dist/build.log
+            bc-extension/Translations/*.g.xlf
           if-no-files-found: error
           retention-days: 14

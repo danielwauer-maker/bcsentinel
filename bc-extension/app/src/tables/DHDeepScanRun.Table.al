@@ -379,4 +379,10 @@ table 53128 "DH Deep Scan Run"
         "Start Expectation".CreateOutStream(Output, TextEncoding::UTF8);
         Output.WriteText(Value);
     end;
+    procedure GetCustomerScanId(): Text[50]
+    var
+        RunIdMgt: Codeunit "DH Run ID Mgt.";
+    begin
+        exit(RunIdMgt.FormatCustomerScanId("Run ID"));
+    end;
 }

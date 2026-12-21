@@ -129,6 +129,22 @@ table 53120 "DH Scan Header"
             Caption = 'Applied Exception Count';
             MinValue = 0;
         }
+        field(37; "Archived At"; DateTime)
+        {
+            Caption = 'Archived At';
+            DataClassification = CustomerContent;
+        }
+        field(38; "Archived By"; Text[200])
+        {
+            Caption = 'Archived By';
+            DataClassification = EndUserIdentifiableInformation;
+        }
+        field(39; "Archive Reason"; Text[250])
+        {
+            Caption = 'Archive Reason';
+            DataClassification = CustomerContent;
+        }
+
     }
 
     keys
@@ -159,6 +175,13 @@ table 53120 "DH Scan Header"
         DashboardIssue.SetRange("Dashboard Scan Entry No.", "Entry No.");
         if not DashboardIssue.IsEmpty() then
             DashboardIssue.DeleteAll(true);
+    end;
+
+    procedure GetCustomerScanId(): Text[50]
+    var
+        RunIdMgt: Codeunit "DH Run ID Mgt.";
+    begin
+        exit(RunIdMgt.FormatCustomerScanId(GetDisplayRunId()));
     end;
 
     procedure GetDisplayRunId(): Code[50]

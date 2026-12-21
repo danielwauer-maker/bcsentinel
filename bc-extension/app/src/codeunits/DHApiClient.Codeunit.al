@@ -1,6 +1,6 @@
 codeunit 53100 "DH API Client"
 {
-    Permissions = tabledata "DH Setup" = RM;
+    Permissions = tabledata "DH Setup" = RM, tabledata "DH Scan Header" = RM;
 
     procedure TestConnection(var Setup: Record "DH Setup")
     var
@@ -780,6 +780,107 @@ codeunit 53100 "DH API Client"
         exit(LowerCase(Token.AsValue().AsText()) = 'data_health_score');
     end;
 
+    procedure SynchronizeArchiveState(var Setup: Record "DH Setup")
+    var
+        Header: Record "DH Scan Header";
+        Rows: JsonArray;
+        Row: JsonToken;
+        Value: JsonToken;
+        Entry: JsonObject;
+        ArchiveDates: Dictionary of [Text, DateTime];
+        ScanId: Text;
+        ArchiveDate: DateTime;
+        IsArchived: Boolean;
+        InvalidArchiveErr: Label 'Invalid scan archive response. Existing archive information has been retained.';
+    begin
+        ReadArchiveState(Setup, Rows);
+        foreach Row in Rows do begin
+            if not Row.IsObject() then
+                Error(InvalidArchiveErr);
+            Entry := Row.AsObject();
+            if not Entry.Get('scan_id', Value) then
+                Error(InvalidArchiveErr);
+            ScanId := GetJsonTokenText(Value);
+            if (ScanId = '') or (StrLen(ScanId) > 50) then
+                Error(InvalidArchiveErr);
+            if not Entry.Get('archived', Value) then
+                Error(InvalidArchiveErr);
+            if not Value.IsValue() then
+                Error(InvalidArchiveErr);
+            IsArchived := Value.AsValue().AsBoolean();
+            Clear(ArchiveDate);
+            if not Entry.Get('archived_at_utc', Value) then
+                Error(InvalidArchiveErr);
+            if not Value.IsValue() then
+                Error(InvalidArchiveErr);
+            if IsArchived then begin
+                if not Evaluate(ArchiveDate, GetJsonTokenText(Value), 9) then
+                    Error(InvalidArchiveErr);
+                if ArchiveDate = 0DT then
+                    Error(InvalidArchiveErr);
+            end else
+                if not Value.AsValue().IsNull() then
+                    Error(InvalidArchiveErr);
+            if ArchiveDates.ContainsKey(UpperCase(ScanId)) then
+                Error(InvalidArchiveErr);
+            ArchiveDates.Add(UpperCase(ScanId), ArchiveDate);
+        end;
+
+        Header.SetFilter("Backend Scan Id", '<>%1', '');
+        if Header.FindSet(true) then
+            repeat
+                Clear(ArchiveDate);
+                if ArchiveDates.Get(UpperCase(Header."Backend Scan Id"), ArchiveDate) then
+                    if Header."Archived At" <> ArchiveDate then begin
+                        Header."Archived At" := ArchiveDate;
+                        Clear(Header."Archived By");
+                        Clear(Header."Archive Reason");
+                        Header.Modify(false);
+                    end;
+            until Header.Next() = 0;
+    end;
+
+    procedure ReadArchiveState(var Setup: Record "DH Setup"; var ArchiveRows: JsonArray)
+    var
+        Client: HttpClient;
+        Headers: HttpHeaders;
+        Response: HttpResponseMessage;
+        ResponseText: Text;
+        Payload: JsonObject;
+        Token: JsonToken;
+        IdentityMgt: Codeunit "DH Tenant Identity Mgt.";
+        ArchiveReadErr: Label 'The scan archive could not be synchronized. Existing archive information has been retained.';
+    begin
+        EnsureReadyForScan(Setup);
+        Headers := Client.DefaultRequestHeaders();
+        Headers.Add('X-Tenant-Id', Setup."Tenant ID");
+        Headers.Add('X-Api-Token', GetApiToken(Setup));
+        if not Client.Get(BuildUrl(Setup."API Base URL", '/scan/' + Setup."Tenant ID" + '/archive-state'), Response) then
+            Error(ArchiveReadErr);
+        if not Response.IsSuccessStatusCode() then
+            Error(ArchiveReadErr);
+        Response.Content.ReadAs(ResponseText);
+        if not Payload.ReadFrom(ResponseText) then
+            Error(ArchiveReadErr);
+        if not Payload.Get('tenant_id', Token) then
+            Error(ArchiveReadErr);
+        if GetJsonTokenText(Token) <> Setup."Tenant ID" then
+            Error(ArchiveReadErr);
+        if not Payload.Get('company_id', Token) then
+            Error(ArchiveReadErr);
+        if LowerCase(DelChr(GetJsonTokenText(Token), '=', '{}')) <> LowerCase(DelChr(IdentityMgt.GetCompanyId(), '=', '{}')) then
+            Error(ArchiveReadErr);
+        if not Payload.Get('archive_state_version', Token) then
+            Error(ArchiveReadErr);
+        if GetJsonTokenText(Token) <> '2' then
+            Error(ArchiveReadErr);
+        if not Payload.Get('scan_states', Token) then
+            Error(ArchiveReadErr);
+        if not Token.IsArray() then
+            Error(ArchiveReadErr);
+        ArchiveRows := Token.AsArray();
+    end;
+
     procedure DeleteScanFromBackend(var Setup: Record "DH Setup"; ScanId: Code[50])
     var
         Client: HttpClient;
@@ -859,48 +960,8 @@ codeunit 53100 "DH API Client"
     end;
 
     procedure ClearBackendScanHistoryForReset(var Setup: Record "DH Setup")
-    var
-        Client: HttpClient;
-        Content: HttpContent;
-        Headers: HttpHeaders;
-        Response: HttpResponseMessage;
-        RequestText: Text;
-        ResponseText: Text;
-        JsonRequest: JsonObject;
-        ScanIds: JsonArray;
     begin
-        EnsureSetupLoaded(Setup);
-
-        if Setup."Tenant ID" = '' then
-            exit;
-
-        if GetApiToken(Setup) = '' then
-            exit;
-
-        JsonRequest.Add('tenant_id', Setup."Tenant ID");
-        JsonRequest.Add('scan_ids', ScanIds);
-        JsonRequest.WriteTo(RequestText);
-
-        Content.WriteFrom(RequestText);
-        Content.GetHeaders(Headers);
-        Headers.Clear();
-        Headers.Add('Content-Type', 'application/json');
-
-        Headers := Client.DefaultRequestHeaders();
-        if Headers.Contains('X-Tenant-Id') then
-            Headers.Remove('X-Tenant-Id');
-        if Headers.Contains('X-Api-Token') then
-            Headers.Remove('X-Api-Token');
-        Headers.Add('X-Tenant-Id', Setup."Tenant ID");
-        Headers.Add('X-Api-Token', GetApiToken(Setup));
-
-        if not Client.Post(BuildUrl(Setup."API Base URL", '/scan/reconcile'), Content, Response) then
-            Error(BackendHistoryCleanupRequestNotSentLbl);
-
-        Response.Content.ReadAs(ResponseText);
-
-        if not Response.IsSuccessStatusCode() then
-            Error(BackendHistoryCleanupFailedLbl, Response.HttpStatusCode(), GetSafeBackendErrorText(ResponseText));
+        Error('Backend scan history cannot be deleted by a sandbox reset. Use the dedicated local sandbox reset or contact BCSentinel support.');
     end;
 
     procedure StartDeepScan(var Setup: Record "DH Setup"; var DeepScanRun: Record "DH Deep Scan Run"; TotalModules: Integer)
