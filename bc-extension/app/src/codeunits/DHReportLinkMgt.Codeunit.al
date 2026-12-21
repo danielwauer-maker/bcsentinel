@@ -249,6 +249,50 @@ codeunit 53303 "DH Report Link Mgt."
         Hyperlink(Url);
     end;
 
+    procedure LoadFullFindings(ScanId: Code[50]; var Findings: JsonArray)
+    var
+        Setup: Record "DH Setup";
+        SecretMgt: Codeunit "DH Secret Mgt.";
+        Client: HttpClient;
+        Headers: HttpHeaders;
+        Response: HttpResponseMessage;
+        Payload: JsonObject;
+        Token: JsonToken;
+        ApiToken: Text;
+        ResponseText: Text;
+    begin
+        Clear(Findings);
+        if ScanId = '' then
+            Error('Select a completed Full Assessment.');
+        LoadSetup(Setup);
+        ApiToken := SecretMgt.GetApiToken(Setup);
+        if (Setup."Tenant ID" = '') or (ApiToken = '') then
+            Error('BCSentinel registration and token are required.');
+        Headers := Client.DefaultRequestHeaders();
+        Headers.Add('X-Tenant-Id', Setup."Tenant ID");
+        Headers.Add('X-Api-Token', ApiToken);
+        if not Client.Get(BuildUrl(Setup."API Base URL", '/scans/' + Format(ScanId) + '/full-findings'), Response) then
+            Error('BCSentinel Full Findings are temporarily unavailable.');
+        Response.Content.ReadAs(ResponseText);
+        if not Response.IsSuccessStatusCode() then
+            Error('Full Findings unavailable (HTTP %1). %2', Response.HttpStatusCode(), GetReportErrorText(ResponseText));
+        if not Payload.ReadFrom(ResponseText) then
+            Error('Invalid Full Findings response.');
+        if not Payload.Get('scan_id', Token) then
+            Error('Full Findings scan identity missing.');
+        if Token.AsValue().AsText() <> Format(ScanId) then
+            Error('Full Findings scan identity mismatch.');
+        if not Payload.Get('variant', Token) then
+            Error('Full Findings variant missing.');
+        if Token.AsValue().AsText() <> 'full' then
+            Error('Full Findings variant mismatch.');
+        if not Payload.Get('findings', Token) then
+            Error('Full Findings data missing.');
+        if not Token.IsArray() then
+            Error('Invalid Full Findings data.');
+        Findings := Token.AsArray();
+    end;
+
     procedure GetCompletedReportVariant(ScanRun: Record "DH Deep Scan Run"): Text
     var
         AccessGuard: Codeunit "DH Access Guard";
