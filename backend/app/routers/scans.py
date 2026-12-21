@@ -940,45 +940,20 @@ def reconcile_scans(
 ):
     header_tenant_id, header_api_token = tenant_auth
     enforce_tenant_match(payload.tenant_id, header_tenant_id, "Payload tenant_id")
-
     keep_ids = {scan_id.strip() for scan_id in payload.scan_ids if scan_id and scan_id.strip()}
-
     with SessionLocal() as db:
         load_authenticated_tenant(db, header_tenant_id, header_api_token)
-
-        scans = db.scalars(select(Scan).where(Scan.tenant_id == payload.tenant_id)).all()
-        deleted_ids: list[str] = []
-
-        from app.services.revision_retention_service import protect_scan_deletion, commit_scan_deletions
-        locked_ids = set(protect_scan_deletion(db, payload.tenant_id,
-                         [scan.scan_id for scan in scans if scan.scan_id not in keep_ids]))
-
-        for scan in scans:
-            if scan.scan_id in locked_ids:
-                deleted_ids.append(scan.scan_id)
-                db.query(ScanIssueRecord).filter(ScanIssueRecord.scan_id == scan.scan_id).delete()
-                db.delete(scan)
-
-        commit_scan_deletions(db)
-
-    logger.info(
-        "Scan reconcile completed.",
-        extra={
-            "event": "scan_reconcile_completed",
-            "tenant_id": payload.tenant_id,
-            "deleted_count": len(deleted_ids),
-            "kept_count": len(keep_ids),
-        },
-    )
-
-    return JSONResponse(
-        content={
-            "status": "ok",
-            "tenant_id": payload.tenant_id,
-            "deleted_scan_ids": deleted_ids,
-            "kept_scan_ids": sorted(keep_ids),
-        }
-    )
+        stored_ids = set(db.scalars(select(Scan.scan_id).where(Scan.tenant_id == payload.tenant_id)).all())
+    # Missing local records are not proof that backend records may be deleted.
+    return JSONResponse(content={
+        "status": "ok",
+        "tenant_id": payload.tenant_id,
+        "deleted_scan_ids": [],
+        "kept_scan_ids": sorted(keep_ids),
+        "backend_only_scan_count": len(stored_ids - keep_ids),
+        "local_only_scan_count": len(keep_ids - stored_ids),
+        "reconcile_mode": "non_destructive",
+    })
 
 
 @router.delete("/scan/{tenant_id}/{scan_id}")
@@ -989,28 +964,9 @@ def delete_scan(
 ):
     header_tenant_id, header_api_token = tenant_auth
     enforce_tenant_match(tenant_id, header_tenant_id, "Path tenant_id")
-
     with SessionLocal() as db:
         load_authenticated_tenant(db, header_tenant_id, header_api_token)
-        scan = db.scalar(select(Scan).where(Scan.tenant_id == tenant_id, Scan.scan_id == scan_id))
-
-        if scan is None:
-            return JSONResponse(content={"status": "not_found", "scan_id": scan_id})
-
-        from app.services.revision_retention_service import protect_scan_deletion, commit_scan_deletions
-        locked_ids = protect_scan_deletion(db, tenant_id, [scan_id])
-        if scan_id not in locked_ids:
-            return JSONResponse(content={"status": "not_found", "scan_id": scan_id})
-        db.query(ScanIssueRecord).filter(ScanIssueRecord.scan_id == scan_id).delete()
-        db.delete(scan)
-        commit_scan_deletions(db)
-
-    logger.info(
-        "Scan deleted.",
-        extra={"event": "scan_deleted", "tenant_id": tenant_id, "scan_id": scan_id},
-    )
-
-    return JSONResponse(content={"status": "deleted", "scan_id": scan_id})
+    raise HTTPException(status_code=409, detail="scan_deletion_disabled")
 
 
 @router.post("/scan/status/update")
