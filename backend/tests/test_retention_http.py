@@ -41,16 +41,19 @@ def test_retention_http_authorization(client, tenant_factory, scan_factory, auth
     assert foreign_response.status_code in (403, 404)
     assert "REPORT_REVISION_RETENTION_PROTECTED" not in foreign_response.text
     protected = client.delete(path, headers=owner_headers)
-    assert protected.status_code == 409 and protected.json()["detail"] == "REPORT_REVISION_RETENTION_PROTECTED"
-    assert protected.json()["request_id"]
+    assert protected.status_code == 409 and protected.json()["detail"] == "scan_deletion_disabled"
     reconcile = client.post("/scan/reconcile", headers=owner_headers,
         json={"tenant_id": owner["tenant_id"], "scan_ids": []})
-    assert reconcile.status_code == 409 and reconcile.json()["detail"] == "REPORT_REVISION_RETENTION_PROTECTED"
-    assert reconcile.json()["request_id"]
+    assert reconcile.status_code == 200
+    assert reconcile.json()["deleted_scan_ids"] == []
     with SessionLocal() as db:
         assert db.scalar(select(Scan.id).where(Scan.scan_id == "unprotected-http")) is not None
     unprotected = client.delete(f'/scan/{owner["tenant_id"]}/unprotected-http', headers=owner_headers)
-    assert unprotected.status_code == 200 and unprotected.json()["status"] == "deleted"
+    assert unprotected.status_code == 409 and unprotected.json()["detail"] == "scan_deletion_disabled"
+    with SessionLocal() as db:
+        assert db.scalar(select(Scan.id).where(Scan.scan_id == "unprotected-http")) is not None
+        assert db.scalar(select(Scan.id).where(Scan.scan_id == "protected-http")) is not None
+        assert db.scalar(select(FullReportRevision.id).where(FullReportRevision.scan_id == "protected-http")) is not None
     admin_path = f'/admin/tenants/{owner["tenant_id"]}/delete'
     assert client.post(admin_path, follow_redirects=False).status_code in (401, 403)
     token = base64.b64encode(b"admin-test:admin-password-for-tests-123").decode("ascii")
