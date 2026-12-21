@@ -161,6 +161,29 @@ table 53120 "DH Scan Header"
             DashboardIssue.DeleteAll(true);
     end;
 
+    procedure GetCustomerScanId(): Text[50]
+    var
+        TechnicalId: Code[50];
+        Counter: Integer;
+        CounterText: Text;
+    begin
+        TechnicalId := GetDisplayRunId();
+        // Existing generated IDs already contain a date and a daily sequence.
+        // Never change the technical identifier used by existing callers.
+        if (StrLen(TechnicalId) < 20) or (CopyStr(TechnicalId, 1, 4) <> 'RUN_') then
+            exit(TechnicalId);
+        if (CopyStr(TechnicalId, 13, 1) <> '_') or (CopyStr(TechnicalId, 20, 1) <> '_') then
+            exit(TechnicalId);
+        if not Evaluate(Counter, CopyStr(TechnicalId, 14, 6)) then
+            exit(TechnicalId);
+        if Counter < 1 then
+            exit(TechnicalId);
+        CounterText := Format(Counter, 0, 9);
+        while StrLen(CounterText) < 3 do
+            CounterText := '0' + CounterText;
+        exit(CopyStr(TechnicalId, 1, 13) + CounterText);
+    end;
+
     procedure GetDisplayRunId(): Code[50]
     begin
         if "Run ID" <> '' then
