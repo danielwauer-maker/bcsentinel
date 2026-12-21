@@ -158,8 +158,14 @@
                     DashboardIssue: Record "DH Dashboard Issue";
                     DashboardMgt: Codeunit "DH Dashboard Mgt.";
                     AccessGuard: Codeunit "DH Access Guard";
+                    ArchiveFindingsPage: Page "DH Full Archive Findings";
                 begin
                     AccessGuard.EnsureIssuesAccess();
+                    if ShowFullReport then begin
+                        ArchiveFindingsPage.SetScanId(GetBackendDeleteIdFor(Rec));
+                        ArchiveFindingsPage.RunModal();
+                        exit;
+                    end;
                     DashboardMgt.RefreshDashboardIssueCache(Rec);
                     DashboardIssue.SetRange("Dashboard Scan Entry No.", Rec."Entry No.");
                     Page.Run(Page::"DH Dashboard Issues List", DashboardIssue);
