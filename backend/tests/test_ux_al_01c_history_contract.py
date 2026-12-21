@@ -18,10 +18,12 @@ def test_history_uses_stored_coverage():
 
 def test_history_administration_requires_execution_guard():
     code = source()
-    for action in ("DeleteSelectedScan", "DeleteCurrentScan", "ReconcileScanHistory"):
-        block = code.split(f"action({action})", 1)[1].split("action(", 1)[0]
-        assert 'AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;' in block
-        assert "EnsureHistoryAdministrationAccess();" in block
+    assert "action(DeleteSelectedScan)" not in code
+    assert "action(DeleteCurrentScan)" not in code
+    assert "DeleteAllowed = false;" in code
+    block = code.split("action(ReconcileScanHistory)", 1)[1].split("action(", 1)[0]
+    assert 'AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;' in block
+    assert "EnsureHistoryAdministrationAccess();" in block
     assert "Diagnostics.ExecutePermission()" in code
 
 
