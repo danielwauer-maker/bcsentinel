@@ -657,6 +657,13 @@ def sync_scan(
                 raise HTTPException(status_code=409, detail="Historical or finalized scans cannot acquire execution evidence.")
 
         normalized_scan_type = _normalize_scan_type(payload.scan_type)
+        accepted_run = db.scalar(select(ScanRunStatus).where(
+            ScanRunStatus.run_id == payload.scan_id,
+            ScanRunStatus.tenant_id == tenant.tenant_id,
+        ).with_for_update())
+        if accepted_run is not None and _is_free_data_health_score_scan(accepted_run.scan_mode):
+            if not _is_free_data_health_score_scan(normalized_scan_type):
+                raise HTTPException(status_code=409, detail="Scan mode conflicts with accepted Free scan.")
         if existing_scan is None and normalized_scan_type in {"deep", "data_health_score"}:
             legacy_request_id = str(
                 uuid5(NAMESPACE_URL, f"bcsentinel-legacy-sync:{payload.tenant_id}:{payload.scan_id}")
@@ -891,6 +898,7 @@ def sync_scan(
             ))
             db.flush()
 
+        response_scan_mode = run.scan_mode
         scan_status = serialize_scan_status(db, run)
         db.commit()
 
@@ -921,7 +929,7 @@ def sync_scan(
             ),
             "impact_band": classify_free_impact([issue.get("estimated_impact_eur") for issue in recalculated_issues]),
             "issues": recalculated_issues,
-        }, normalized_scan_type)
+        }, response_scan_mode)
     )
 
 
