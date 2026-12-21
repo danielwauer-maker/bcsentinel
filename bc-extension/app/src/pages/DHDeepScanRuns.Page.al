@@ -94,6 +94,7 @@
                 field("Issues Count"; Rec."Issues Count")
                 {
                     ApplicationArea = All;
+                    Caption = 'Findings';
                     ToolTip = 'Specifies Issues Count.';
                 }
 
@@ -174,6 +175,7 @@
 
             action(OpenMonitor)
             {
+                Visible = false;
                 Caption = 'Open Scan Monitor';
                 ToolTip = 'Opens the scan monitor for the selected run.';
                 ApplicationArea = All;
@@ -212,71 +214,39 @@
                 end;
             }
 
-            action(OpenArchivedFullReportV6)
+            action(OpenSelectedReport)
             {
-                Caption = 'Open Full Report (v6)';
-                ToolTip = 'Open the saved Full Assessment for this scan in a separate browser tab.';
+                Caption = 'Open Report';
+                ToolTip = 'Opens the authorized report for the selected scan.';
                 ApplicationArea = All;
                 Image = Report;
                 Scope = Repeater;
-                Visible = ShowFullReport;
+                Enabled = CanOpenSelectedReport;
 
                 trigger OnAction()
                 var
+                    DeepScanRun: Record "DH Deep Scan Run";
                     Links: Codeunit "DH Report Link Mgt.";
+                    Variant: Text;
+                    ScanId: Code[50];
+                    ReportUnavailableErr: Label 'No report is available for the selected scan.';
                 begin
-                    Links.OpenArchivedFullV6(GetBackendDeleteIdFor(Rec));
-                end;
-            }
-
-            action(OpenFreeHealthReport)
-            {
-                Caption = 'Open Free Report';
-                ToolTip = 'Open the Free Health Report for the original completed Free scan.';
-                ApplicationArea = All;
-                Image = Report;
-                Scope = Repeater;
-                Visible = ShowFreeReport;
-
-                trigger OnAction()
-                var
-                    Links: Codeunit "DH Report Link Mgt.";
-                begin
-                    Links.OpenFreeHealthReport(GetBackendDeleteIdFor(Rec));
-                end;
-            }
-
-            action(OpenValidationReportV2)
-            {
-                Caption = 'Validation Report';
-                ToolTip = 'Opens the Validation Report for the selected completed scan.';
-                ApplicationArea = All;
-                Image = Report;
-                Scope = Repeater;
-                Visible = ShowValidationReport;
-
-                trigger OnAction()
-                var
-                    Links: Codeunit "DH Report Link Mgt.";
-                begin
-                    Links.OpenReportVariantV2(GetBackendDeleteIdFor(Rec), 'validation');
-                end;
-            }
-
-            action(OpenMonitoringReportV2)
-            {
-                Caption = 'Monitoring Report';
-                ToolTip = 'Opens the Monitoring Report for the selected completed scan.';
-                ApplicationArea = All;
-                Image = Report;
-                Scope = Repeater;
-                Visible = ShowMonitoringReport;
-
-                trigger OnAction()
-                var
-                    Links: Codeunit "DH Report Link Mgt.";
-                begin
-                    Links.OpenReportVariantV2(GetBackendDeleteIdFor(Rec), 'monitoring');
+                    if not FindDeepScanRun(DeepScanRun) then
+                        Error(ReportUnavailableErr);
+                    ScanId := GetBackendDeleteIdFor(Rec);
+                    if ScanId = '' then
+                        Error(ReportUnavailableErr);
+                    Variant := Links.GetCompletedReportVariant(DeepScanRun);
+                    case Variant of
+                        'free':
+                            Links.OpenFreeHealthReport(ScanId);
+                        'full':
+                            Links.ReviewScopeAndOpenFullV6(ScanId);
+                        'validation', 'monitoring':
+                            Links.OpenReportVariantV2(ScanId, Variant);
+                        else
+                            Error(ReportUnavailableErr);
+                    end;
                 end;
             }
 
@@ -392,6 +362,7 @@
             if GetBackendDeleteIdFor(Rec) <> '' then
                 Variant := Links.GetCompletedReportVariant(DeepScanRun);
 
+        CanOpenSelectedReport := Variant <> '';
         ShowFreeReport := Variant = 'free';
         ShowFullReport := Variant = 'full';
         ShowFullArchiveFindings := false;
@@ -402,6 +373,7 @@
     end;
 
     var
+        CanOpenSelectedReport: Boolean;
         ShowFreeReport: Boolean;
         ShowFullReport: Boolean;
         ShowFullArchiveFindings: Boolean;
