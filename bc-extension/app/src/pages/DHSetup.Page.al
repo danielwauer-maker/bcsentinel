@@ -1873,6 +1873,8 @@
         LastScanIssuesValue := LastRun."Issues Count";
         LastScanEstimatedImpactTxt := ImpactUnavailableLbl;
         LastScanLossStyle := 'Standard';
+        if LowerCase(LastRun."Scan Mode") = 'data_health_score' then
+            LastScanEstimatedImpactTxt := CopyStr(LastRun.GetImpactBandText(), 1, MaxStrLen(LastScanEstimatedImpactTxt));
         if AccessGuard.HasFreshFinancialDisplayAccess(LastRun."Scan Mode")
         then begin
             LastScanEstimatedImpactTxt := GetLocalAmountText(LastRun."Estimated Loss (EUR)");
