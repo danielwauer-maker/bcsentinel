@@ -1,0 +1,71 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from app.db import SessionLocal
+from app.models import AdminAuditEvent, Scan, ScanRunStatus
+from app.services.scan_archive_service import ScanArchiveError, set_scan_archived
+
+COMPANY = "11111111-2222-3333-4444-555555555555"
+SCAN_ID = "archive-lifecycle-test"
+
+
+def seed(tenant_factory, scan_factory, status="completed"):
+    tenant = tenant_factory(plan="free", license_status="active")
+    scan_factory(tenant_id=tenant["tenant_id"], scan_id=SCAN_ID)
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        scan = db.query(Scan).filter_by(scan_id=SCAN_ID).one()
+        scan.bc_company_id = COMPANY
+        db.add(ScanRunStatus(run_id=SCAN_ID, tenant_id=tenant["tenant_id"],
+                            status=status, updated_at_utc=now,
+                            result_persisted_at_utc=now if status == "completed" else None))
+        db.commit()
+    return tenant["tenant_id"]
+
+
+def change(db, tenant_id, archived=True, company_id=COMPANY):
+    return set_scan_archived(db, tenant_id=tenant_id, company_id=company_id,
+                             scan_id=SCAN_ID, archived=archived,
+                             actor="test-owner", reason="Lifecycle test")
+
+
+def test_archive_restore_preserves_scan_and_is_idempotent(tenant_factory, scan_factory):
+    tenant_id = seed(tenant_factory, scan_factory)
+    with SessionLocal() as db:
+        scan = db.query(Scan).filter_by(scan_id=SCAN_ID).one()
+        original = (scan.id, scan.data_score, scan.issues_count, scan.checks_count)
+        archived = change(db, tenant_id)
+        timestamp = archived.archived_at_utc
+        assert timestamp is not None
+        assert change(db, tenant_id).archived_at_utc == timestamp
+        db.commit()
+        assert db.query(AdminAuditEvent).filter_by(target_id=SCAN_ID, action="scan_archived").count() == 1
+        restored = change(db, tenant_id, archived=False)
+        assert restored.archived_at_utc is None
+        assert restored.archived_by is None
+        assert restored.archive_reason is None
+        assert (restored.id, restored.data_score, restored.issues_count, restored.checks_count) == original
+        db.commit()
+        assert db.query(AdminAuditEvent).filter_by(target_id=SCAN_ID, action="scan_restored").count() == 1
+
+
+def test_wrong_company_rejected(tenant_factory, scan_factory):
+    tenant_id = seed(tenant_factory, scan_factory)
+    with SessionLocal() as db:
+        with pytest.raises(ScanArchiveError, match="scan_not_found"):
+            change(db, tenant_id, company_id="aaaaaaaa-2222-3333-4444-555555555555")
+        assert db.query(Scan).filter_by(scan_id=SCAN_ID).one().archived_at_utc is None
+
+
+def test_running_scan_cannot_be_archived(tenant_factory, scan_factory):
+    tenant_id = seed(tenant_factory, scan_factory, status="running")
+    with SessionLocal() as db:
+        with pytest.raises(ScanArchiveError, match="scan_terminal_state_unverified"):
+            change(db, tenant_id)
+
+
+def test_dashboard_archive_requires_explicit_personal_session(client):
+    response = client.post("/dashboard/scans/unknown/archive",
+                           json={"tenant_id": "unknown", "archived": True, "reason": "test"})
+    assert response.status_code == 401
