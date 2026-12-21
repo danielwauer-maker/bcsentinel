@@ -169,6 +169,7 @@
 
                 field("Estimated Loss"; EstimatedLossValue)
                 {
+                    Visible = ShowFinancialMetrics;
                     ApplicationArea = All;
                     Caption = 'Estimated Loss';
                     ToolTip = 'Specifies Estimated Loss.';
@@ -176,6 +177,7 @@
                 }
                 field("Potential Saving"; PotentialSavingValue)
                 {
+                    Visible = ShowFinancialMetrics;
                     ApplicationArea = All;
                     Caption = 'Potential Saving';
                     ToolTip = 'Specifies Potential Saving.';
@@ -624,6 +626,7 @@
         ScanTypeTxt: Text[30];
         RatingTxt: Text[30];
         ScannedRecordsValue: Integer;
+        ShowFinancialMetrics: Boolean;
         EstimatedLossValue: Decimal;
         PotentialSavingValue: Decimal;
         EstimatedLossStyle: Text[30];
@@ -887,7 +890,10 @@
     end;
 
     local procedure LoadDashboardValues()
+    var
+        AccessGuard: Codeunit "DH Access Guard";
     begin
+        ShowFinancialMetrics := false;
         ScanDateTimeValue := 0DT;
         ScanTypeTxt := '';
         RatingTxt := '';
@@ -907,8 +913,12 @@
         RatingTxt := Rec.Rating;
         RatingStyle := GetRatingStyle(Rec.Rating);
         ScannedRecordsValue := Rec."Total Records";
-        EstimatedLossValue := Rec."Estimated Loss (EUR)";
-        PotentialSavingValue := Rec."Potential Saving (EUR)";
+        ShowFinancialMetrics := (LowerCase(Rec."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) and
+            AccessGuard.HasFreshCapability('issues_access');
+        if ShowFinancialMetrics then begin
+            EstimatedLossValue := Rec."Estimated Loss (EUR)";
+            PotentialSavingValue := Rec."Potential Saving (EUR)";
+        end;
 
         if EstimatedLossValue < 0 then
             EstimatedLossValue := 0;
