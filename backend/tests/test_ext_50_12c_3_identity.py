@@ -35,23 +35,29 @@ def test_all_groups_retry_reorder_update_and_sums(client, tenant_factory, auth_h
     first = sync(client, headers, data)
     assert len(first['issues']) == groups
     total = sum(i + 2 for i in range(groups))
-    assert Decimal(str(first['commercials']['estimated_loss_eur'])) == total * 36
+    assert set(first['commercials']) == {'total_records'}
+    assert all(set(i) == {'finding_id', 'code', 'severity'} for i in first['issues'])
     with SessionLocal() as db:
         before = {i.finding_id: i.id for i in db.query(ScanIssueRecord).all()}
+        before_impacts = {i.finding_id: i.estimated_impact_eur for i in db.query(ScanIssueRecord).all()}
+        assert sum(before_impacts.values()) == total * 36
     data['issues'].reverse()
     second = sync(client, headers, data)
-    assert {i['finding_id']: i['estimated_impact_eur'] for i in first['issues']} == {
-        i['finding_id']: i['estimated_impact_eur'] for i in second['issues']}
+    assert {i['finding_id']: i for i in first['issues']} == {i['finding_id']: i for i in second['issues']}
+    assert set(second['commercials']) == {'total_records'}
     with SessionLocal() as db:
         rows = db.query(ScanIssueRecord).all()
         assert {i.finding_id: i.id for i in rows} == before
+        assert {i.finding_id: i.estimated_impact_eur for i in rows} == before_impacts
         assert sum(i.affected_count for i in rows) == total
         assert sum(i.estimated_impact_eur for i in rows) == total * 36
     # Same persisted group legitimately updates in a complete snapshot.
     data['issues'][0]['affected_count'] += 1
     updated = sync(client, headers, data)
     assert len(updated['issues']) == groups
-    assert updated['commercials']['estimated_loss_eur'] == (total + 1) * 36
+    assert set(updated['commercials']) == {'total_records'}
+    with SessionLocal() as db:
+        assert sum(i.estimated_impact_eur for i in db.query(ScanIssueRecord).all()) == (total + 1) * 36
 
 
 @pytest.mark.parametrize('identical', [False, True])
