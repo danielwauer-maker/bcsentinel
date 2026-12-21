@@ -76,7 +76,7 @@ def test_scan_runtime_writes_use_indirect_codeunit_permissions() -> None:
     run_id_mgt = RUN_ID_MGT_FILE.read_text(encoding="utf-8")
 
     assert 'Permissions = tabledata "DH Setup" = RM;' in dispatcher
-    assert 'Permissions = tabledata "DH Setup" = RM;' in api_client
+    assert 'Permissions = tabledata "DH Setup" = RM, tabledata "DH Scan Header" = RM;' in api_client
     assert 'Permissions = tabledata "DH Setup" = RM;' in run_id_mgt
 
 
