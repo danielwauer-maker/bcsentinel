@@ -1542,30 +1542,6 @@
         ApiClient.RefreshLicenseStatus(Rec);
     end;
 
-    local procedure DeleteScanHistoryForReset()
-    var
-        ApiClient: Codeunit "DH API Client";
-        ScanHeader: Record "DH Scan Header";
-        DeepScanRun: Record "DH Deep Scan Run";
-        ScanTrend: Record "DH Scan Trend";
-    begin
-        ApiClient.ClearBackendScanHistoryForReset(Rec);
-
-        if not ScanHeader.IsEmpty() then
-            ScanHeader.DeleteAll(true);
-
-        if not DeepScanRun.IsEmpty() then
-            DeepScanRun.DeleteAll(true);
-
-        if not ScanTrend.IsEmpty() then
-            ScanTrend.DeleteAll(true);
-
-        Rec."Last Score" := 0;
-        Rec."Last Scan Date" := 0DT;
-        Rec."Data Health Score Completed" := false;
-        Rec."Can Run Data Health Score" := true;
-    end;
-
     local procedure RefreshLicenseSilently()
     var
         ApiClient: Codeunit "DH API Client";
