@@ -259,3 +259,54 @@ def confirm_assessment_scope(
                 return serialize_scope(confirmed, include_modules=True)
         scope = confirm_scope(db, scan, payload.decisions)
         return serialize_scope(scope, include_modules=True)
+
+
+@router.get("/{scan_id}/full-findings")
+def full_findings(
+    scan_id: str,
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    tenant_id_header: str | None = Header(default=None, alias="X-Tenant-Id"),
+    api_token_header: str | None = Header(default=None, alias="X-Api-Token"),
+) -> dict:
+    """Read the confirmed Full artifact, never unlock the original Free payload."""
+    import hashlib
+    import json
+    from app.core.settings import settings
+    from app.report_archive_models import ReportArchive
+    from app.services.report_archive_service import full_scan_blocker, has_paid_full_access, require_report_company
+    from app.services.tenant_access_service import enforce_tenant_is_active
+
+    if not settings.ACCESS_MODEL_V2_ENABLED:
+        raise HTTPException(status_code=404, detail="Full findings unavailable.")
+    with SessionLocal() as db:
+        tenant = _resolve_tenant(db, authorization=authorization,
+                                 tenant_id_header=tenant_id_header, api_token_header=api_token_header)
+        enforce_tenant_is_active(db, tenant.tenant_id)
+        scan = _load_scan(db, scan_id, tenant.tenant_id)
+        if not has_paid_full_access(db, tenant):
+            raise HTTPException(status_code=403, detail="FULL_ACCESS_INACTIVE")
+        company_id = require_report_company(tenant, scan)
+        blocker = full_scan_blocker(db, tenant, scan)
+        if blocker is not None:
+            raise HTTPException(status_code=409, detail=blocker)
+        if scan.lcy_code != "EUR":
+            raise HTTPException(status_code=409, detail="SCAN_CURRENCY_NOT_VERIFIED")
+        archive = db.scalar(select(ReportArchive).where(
+            ReportArchive.tenant_id == tenant.tenant_id,
+            ReportArchive.company_id == company_id,
+            ReportArchive.scan_id == scan_id,
+            ReportArchive.variant == "full",
+        ))
+        if archive is None:
+            raise HTTPException(status_code=409, detail="REPORT_ARCHIVE_UNAVAILABLE")
+        if hashlib.sha256(archive.payload_json.encode("utf-8")).hexdigest() != archive.sha256:
+            raise HTTPException(status_code=409, detail="REPORT_ARCHIVE_UNAVAILABLE")
+        envelope = json.loads(archive.payload_json)
+        if (envelope.get("tenant_id"), envelope.get("company_id"), envelope.get("scan_id"),
+                envelope.get("variant")) != (tenant.tenant_id, company_id, scan_id, "full"):
+            raise HTTPException(status_code=409, detail="REPORT_ARCHIVE_UNAVAILABLE")
+        findings = envelope.get("report", {}).get("all_findings")
+        if not isinstance(findings, list):
+            raise HTTPException(status_code=409, detail="REPORT_ARCHIVE_UNAVAILABLE")
+        return {"scan_id": scan_id, "company_id": company_id, "variant": "full",
+                "archive_sha256": archive.sha256, "findings": findings}
