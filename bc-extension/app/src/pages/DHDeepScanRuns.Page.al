@@ -584,7 +584,18 @@
     local procedure GetImpactText(): Text[50]
     var
         CurrencyMgt: Codeunit "DH Currency Mgt.";
+        DeepScanRun: Record "DH Deep Scan Run";
+        AccessGuard: Codeunit "DH Access Guard";
+        ImpactUnavailableLbl: Label 'Not available';
     begin
+        if Rec."Scan Type" = Rec."Scan Type"::Quick then
+            exit(ImpactUnavailableLbl);
+        if not FindDeepScanRun(DeepScanRun) then
+            exit(ImpactUnavailableLbl);
+        if not (LowerCase(DeepScanRun."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) then
+            exit(ImpactUnavailableLbl);
+        if not AccessGuard.HasFreshCapability('issues_access') then
+            exit(ImpactUnavailableLbl);
         exit(CurrencyMgt.FormatLocalAmount(Rec."Estimated Loss (EUR)"));
     end;
 
