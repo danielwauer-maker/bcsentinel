@@ -83,3 +83,32 @@ def test_archive_state_rejects_other_tenant_credentials(client, tenant_factory, 
     response = client.get(f"/scan/{tenant_id}/archive-state",
                           headers={"X-Tenant-Id": other["tenant_id"], "X-Api-Token": other["api_token"]})
     assert response.status_code in {401, 403}
+
+
+def test_archive_state_returns_explicit_active_and_archived_values(client, tenant_factory, scan_factory):
+    tenant = tenant_factory(plan="free", license_status="active")
+    tenant_id = tenant["tenant_id"]
+    scan_factory(tenant_id=tenant_id, scan_id=SCAN_ID)
+    with SessionLocal() as db:
+        db.query(Tenant).filter_by(tenant_id=tenant_id).one().bc_company_id = COMPANY
+        scan = db.query(Scan).filter_by(scan_id=SCAN_ID).one()
+        scan.bc_company_id = COMPANY
+        db.commit()
+    headers = {"X-Tenant-Id": tenant_id, "X-Api-Token": tenant["api_token"]}
+    url = f"/scan/{tenant_id}/archive-state"
+    response = client.get(url, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["archive_state_version"] == 2
+    assert response.json()["scan_states"] == [
+        {"scan_id": SCAN_ID, "archived": False, "archived_at_utc": None}
+    ]
+    with SessionLocal() as db:
+        db.query(Scan).filter_by(scan_id=SCAN_ID).one().archived_at_utc = datetime.now(timezone.utc)
+        db.commit()
+    response = client.get(url, headers=headers)
+    assert response.status_code == 200, response.text
+    row = response.json()["scan_states"][0]
+    assert row["scan_id"] == SCAN_ID
+    assert row["archived"] is True
+    assert row["archived_at_utc"] is not None
+    assert set(row) == {"scan_id", "archived", "archived_at_utc"}
