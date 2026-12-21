@@ -790,6 +790,7 @@ codeunit 53100 "DH API Client"
         ArchiveDates: Dictionary of [Text, DateTime];
         ScanId: Text;
         ArchiveDate: DateTime;
+        IsArchived: Boolean;
         InvalidArchiveErr: Label 'Invalid scan archive response. Existing archive information has been retained.';
     begin
         ReadArchiveState(Setup, Rows);
@@ -802,12 +803,24 @@ codeunit 53100 "DH API Client"
             ScanId := GetJsonTokenText(Value);
             if (ScanId = '') or (StrLen(ScanId) > 50) then
                 Error(InvalidArchiveErr);
+            if not Entry.Get('archived', Value) then
+                Error(InvalidArchiveErr);
+            if not Value.IsValue() then
+                Error(InvalidArchiveErr);
+            IsArchived := Value.AsValue().AsBoolean();
+            Clear(ArchiveDate);
             if not Entry.Get('archived_at_utc', Value) then
                 Error(InvalidArchiveErr);
-            if not Evaluate(ArchiveDate, GetJsonTokenText(Value), 9) then
+            if not Value.IsValue() then
                 Error(InvalidArchiveErr);
-            if ArchiveDate = 0DT then
-                Error(InvalidArchiveErr);
+            if IsArchived then begin
+                if not Evaluate(ArchiveDate, GetJsonTokenText(Value), 9) then
+                    Error(InvalidArchiveErr);
+                if ArchiveDate = 0DT then
+                    Error(InvalidArchiveErr);
+            end else
+                if not Value.AsValue().IsNull() then
+                    Error(InvalidArchiveErr);
             if ArchiveDates.ContainsKey(UpperCase(ScanId)) then
                 Error(InvalidArchiveErr);
             ArchiveDates.Add(UpperCase(ScanId), ArchiveDate);
@@ -817,14 +830,13 @@ codeunit 53100 "DH API Client"
         if Header.FindSet(true) then
             repeat
                 Clear(ArchiveDate);
-                if ArchiveDates.ContainsKey(UpperCase(Header."Backend Scan Id")) then
-                    ArchiveDates.Get(UpperCase(Header."Backend Scan Id"), ArchiveDate);
-                if Header."Archived At" <> ArchiveDate then begin
-                    Header."Archived At" := ArchiveDate;
-                    Clear(Header."Archived By");
-                    Clear(Header."Archive Reason");
-                    Header.Modify(false);
-                end;
+                if ArchiveDates.Get(UpperCase(Header."Backend Scan Id"), ArchiveDate) then
+                    if Header."Archived At" <> ArchiveDate then begin
+                        Header."Archived At" := ArchiveDate;
+                        Clear(Header."Archived By");
+                        Clear(Header."Archive Reason");
+                        Header.Modify(false);
+                    end;
             until Header.Next() = 0;
     end;
 
@@ -858,7 +870,11 @@ codeunit 53100 "DH API Client"
             Error(ArchiveReadErr);
         if LowerCase(DelChr(GetJsonTokenText(Token), '=', '{}')) <> LowerCase(DelChr(IdentityMgt.GetCompanyId(), '=', '{}')) then
             Error(ArchiveReadErr);
-        if not Payload.Get('archived_scans', Token) then
+        if not Payload.Get('archive_state_version', Token) then
+            Error(ArchiveReadErr);
+        if GetJsonTokenText(Token) <> '2' then
+            Error(ArchiveReadErr);
+        if not Payload.Get('scan_states', Token) then
             Error(ArchiveReadErr);
         if not Token.IsArray() then
             Error(ArchiveReadErr);
