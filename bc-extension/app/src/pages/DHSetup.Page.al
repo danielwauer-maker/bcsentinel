@@ -1183,6 +1183,7 @@
                     Caption = 'Reset Cached Registration';
                     ToolTip = 'Clears only the local cached registration and access status. Tenant identity, API token, purchases, and scan history are preserved.';
                     ApplicationArea = All;
+                    AccessByPermission = Codeunit "DH Sandbox Reset Mgt." = X;
                     Image = ResetStatus;
                     Enabled = CanResetRegistration;
 
@@ -1204,8 +1205,9 @@
                     Caption = 'Reset Sandbox BCSentinel Data';
                     ToolTip = 'Permanently removes this company''s local BCSentinel data, registration and token. This is available only in a Business Central sandbox.';
                     ApplicationArea = All;
+                    Visible = IsSandboxEnvironment;
                     Image = Delete;
-                    Promoted = true;
+                    Promoted = false;
                     PromotedCategory = Process;
                     PromotedOnly = false;
                     AccessByPermission = Codeunit "DH Sandbox Reset Mgt." = X;
@@ -1235,6 +1237,7 @@
                     Caption = 'Diagnose Findings Persistence';
                     ToolTip = 'Shows non-sensitive local findings persistence counts for the latest completed scan. Available only to authorized users in a sandbox.';
                     ApplicationArea = All;
+                    Visible = IsSandboxEnvironment;
                     Image = TestFile;
                     AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
 
@@ -1337,6 +1340,7 @@
         ShowSandboxQAScan: Boolean;
         ShowValidationCheckRequiresFreeScore: Boolean;
         CanSelectScanChecks: Boolean;
+        IsSandboxEnvironment: Boolean;
         ShowProductExpiry: Boolean;
         CanUseScheduler: Boolean;
         CanEditSchedulerDetails: Boolean;
@@ -1577,8 +1581,10 @@
     var
         HasCompletedFreeScore: Boolean;
         HasOneTimeAccess: Boolean;
+        EnvironmentInfo: Codeunit "Environment Information";
         ScanCheckMgt: Codeunit "DH Scan Check Mgt.";
     begin
+        IsSandboxEnvironment := EnvironmentInfo.IsSandbox();
         ShowProductExpiry := Rec."Premium Until" <> 0DT;
         HasCompletedFreeScore := HasCompletedDataHealthScore();
         HasOneTimeAccess :=
@@ -1601,7 +1607,7 @@
             (Rec."Validation Credits Available" > 0);
         CanStartMonitoringScan := (Rec."Tenant ID" <> '') and HasCompletedFreeScore and Rec."Monitoring Active";
         ShowStartValidationCheck := HasCompletedFreeScore;
-        ShowSandboxQAScan := Rec."Sandbox QA Scan Available";
+        ShowSandboxQAScan := IsSandboxEnvironment and Rec."Sandbox QA Scan Available";
         CanStartSandboxQAScan := (Rec."Tenant ID" <> '') and Rec."Sandbox QA Scan Available";
         ShowValidationCheckRequiresFreeScore := not HasCompletedFreeScore;
         CanSelectScanChecks := (Rec."Tenant ID" <> '') and ScanCheckMgt.HasSelectionAccess();
