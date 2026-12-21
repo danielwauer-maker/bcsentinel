@@ -29,7 +29,7 @@
             }
             repeater(Runs)
             {
-                field(DisplayRunId; Rec.GetDisplayRunId())
+                field(DisplayRunId; Rec.GetCustomerScanId())
                 {
                     ApplicationArea = All;
                     Caption = 'Scan ID';
