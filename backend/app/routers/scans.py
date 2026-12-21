@@ -969,6 +969,60 @@ def delete_scan(
     raise HTTPException(status_code=409, detail="scan_deletion_disabled")
 
 
+class ScanArchiveRequest(BaseModel):
+    archived: bool
+    reason: str = Field(min_length=1, max_length=250)
+
+
+@router.post("/scan/{tenant_id}/{scan_id}/archive")
+def update_scan_archive(
+    tenant_id: str,
+    scan_id: str,
+    payload: ScanArchiveRequest,
+    tenant_auth: tuple[str, str] = Depends(require_tenant_headers),
+):
+    from app.account_models import TenantMembership
+    from app.security.account_session import parse_user_tenant_session_token, verify_user_tenant_session_payload
+    from app.security.tenant_session import is_session_credential, unwrap_session_credential
+    from app.services.scan_archive_service import ScanArchiveError, set_scan_archived
+
+    header_tenant_id, credential = tenant_auth
+    enforce_tenant_match(tenant_id, header_tenant_id, "Path tenant_id")
+    if not is_session_credential(credential):
+        raise HTTPException(status_code=403, detail="tenant_admin_session_required")
+    principal = parse_user_tenant_session_token(unwrap_session_credential(credential))
+    if principal is None:
+        raise HTTPException(status_code=403, detail="tenant_admin_session_required")
+    with SessionLocal() as db:
+        tenant = load_authenticated_tenant(db, header_tenant_id, credential)
+        membership = db.scalar(select(TenantMembership).where(
+            TenantMembership.id == int(principal["membership_id"])
+        ).with_for_update())
+        if (membership is None or membership.tenant_id != tenant_id
+                or membership.role != "ADMIN"
+                or not verify_user_tenant_session_payload(principal, membership)):
+            raise HTTPException(status_code=403, detail="tenant_admin_session_required")
+        try:
+            scan = set_scan_archived(
+                db, tenant_id=tenant_id, company_id=tenant.bc_company_id,
+                scan_id=scan_id, archived=payload.archived,
+                actor=f"tenant_user:{membership.user_identity_id}", reason=payload.reason,
+            )
+        except ScanArchiveError as exc:
+            db.rollback()
+            raise HTTPException(status_code=404 if str(exc) == "scan_not_found" else 409,
+                                detail=str(exc)) from exc
+        result = {
+            "scan_id": scan.scan_id,
+            "archived": scan.archived_at_utc is not None,
+            "archived_at_utc": scan.archived_at_utc,
+            "archived_by": scan.archived_by,
+            "archive_reason": scan.archive_reason,
+        }
+        db.commit()
+        return jsonable_encoder(result)
+
+
 @router.post("/scan/status/update")
 def update_status(
     payload: ScanStatusUpdatePayload,
