@@ -238,6 +238,11 @@ class Scan(Base):
     value_entries_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     warehouse_entries_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
+    # Presentation lifecycle only: archived scans retain all analytical references.
+    archived_at_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    archived_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    archive_reason: Mapped[str | None] = mapped_column(String(250), nullable=True)
+
     tenant: Mapped["Tenant"] = relationship(back_populates="scans")
     issues: Mapped[list["ScanIssueRecord"]] = relationship(
         back_populates="scan",
