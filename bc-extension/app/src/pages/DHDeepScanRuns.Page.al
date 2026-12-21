@@ -592,9 +592,7 @@
             exit(ImpactUnavailableLbl);
         if not FindDeepScanRun(DeepScanRun) then
             exit(ImpactUnavailableLbl);
-        if not (LowerCase(DeepScanRun."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) then
-            exit(ImpactUnavailableLbl);
-        if not AccessGuard.HasFreshCapability('issues_access') then
+        if not AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode") then
             exit(ImpactUnavailableLbl);
         exit(CurrencyMgt.FormatLocalAmount(Rec."Estimated Loss (EUR)"));
     end;
