@@ -420,8 +420,14 @@ def dashboard_scan_archive(
         user, membership, tenant = _load_session_context(
             db, authorization=authorization, dashboard_session=None
         )
+        user = db.scalar(select(DashboardUser).where(
+            DashboardUser.id == user.id
+        ).with_for_update().execution_options(populate_existing=True))
+        if user is None or user.status != "active":
+            raise HTTPException(status_code=403, detail="archive_active_user_required")
         membership = db.scalar(select(DashboardUserTenantMembership).where(
-            DashboardUserTenantMembership.id == membership.id
+            DashboardUserTenantMembership.id == membership.id,
+            DashboardUserTenantMembership.dashboard_user_id == user.id,
         ).with_for_update().execution_options(populate_existing=True))
         if (membership is None or not membership.is_active
                 or membership.role != "owner"
