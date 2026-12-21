@@ -150,26 +150,49 @@
             action(OpenAllIssues)
             {
                 Caption = 'Open Findings';
-                ToolTip = 'Opens issues for the selected scan.';
+                ToolTip = 'Opens authorized findings for the selected completed scan.';
                 ApplicationArea = All;
                 Image = List;
+                Enabled = CanOpenSelectedFindings;
 
                 trigger OnAction()
                 var
-                    DashboardIssue: Record "DH Dashboard Issue";
-                    DashboardMgt: Codeunit "DH Dashboard Mgt.";
+                    DeepScanRun: Record "DH Deep Scan Run";
                     AccessGuard: Codeunit "DH Access Guard";
+                    Links: Codeunit "DH Report Link Mgt.";
                     ArchiveFindingsPage: Page "DH Full Archive Findings";
+                    FindingsPage: Page "DH Deep Scan Findings";
+                    Variant: Text;
+                    ScanId: Code[50];
+                    FindingsUnavailableErr: Label 'Detailed findings are not available for the selected scan.';
                 begin
                     AccessGuard.EnsureIssuesAccess();
-                    if ShowFullReport then begin
-                        ArchiveFindingsPage.SetScanId(GetBackendDeleteIdFor(Rec));
-                        ArchiveFindingsPage.RunModal();
-                        exit;
+                    if not FindDeepScanRun(DeepScanRun) then
+                        Error(FindingsUnavailableErr);
+                    ScanId := GetBackendDeleteIdFor(Rec);
+                    if ScanId = '' then
+                        Error(FindingsUnavailableErr);
+                    Variant := Links.GetCompletedReportVariant(DeepScanRun);
+                    case Variant of
+                        'full':
+                            begin
+                                if not AccessGuard.HasFreshFullOrMonitoringAccess() then
+                                    Error(FindingsUnavailableErr);
+                                if not Links.IsFullArchiveAvailable(ScanId) then
+                                    Error(FindingsUnavailableErr);
+                                ArchiveFindingsPage.SetScanId(ScanId);
+                                ArchiveFindingsPage.RunModal();
+                            end;
+                        'validation', 'monitoring':
+                            begin
+                                if not AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode") then
+                                    Error(FindingsUnavailableErr);
+                                FindingsPage.SetDeepScanEntryNo(DeepScanRun."Entry No.");
+                                FindingsPage.RunModal();
+                            end;
+                        else
+                            Error(FindingsUnavailableErr);
                     end;
-                    DashboardMgt.RefreshDashboardIssueCache(Rec);
-                    DashboardIssue.SetRange("Dashboard Scan Entry No.", Rec."Entry No.");
-                    Page.Run(Page::"DH Dashboard Issues List", DashboardIssue);
                 end;
             }
 
@@ -193,24 +216,6 @@
                         Error(MonitorNotFoundErr, Rec.GetDisplayRunId());
 
                     Page.Run(Page::"DH Deep Scan Monitor", DeepScanRun);
-                end;
-            }
-
-            action(OpenFullArchiveFindings)
-            {
-                Caption = 'Full Assessment Findings';
-                ApplicationArea = All;
-                Image = ViewDetails;
-                Scope = Repeater;
-                Visible = ShowFullArchiveFindings;
-                ToolTip = 'View archived findings for the selected confirmed Full Assessment. Active product access is required.';
-
-                trigger OnAction()
-                var
-                    FindingsPage: Page "DH Full Archive Findings";
-                begin
-                    FindingsPage.SetScanId(GetBackendDeleteIdFor(Rec));
-                    FindingsPage.RunModal();
                 end;
             }
 
@@ -357,28 +362,26 @@
         DeepScanRun: Record "DH Deep Scan Run";
         Links: Codeunit "DH Report Link Mgt.";
         Variant: Text;
+        AccessGuard: Codeunit "DH Access Guard";
     begin
         if (Rec."Scan Type" = Rec."Scan Type"::Deep) and FindDeepScanRun(DeepScanRun) then
             if GetBackendDeleteIdFor(Rec) <> '' then
                 Variant := Links.GetCompletedReportVariant(DeepScanRun);
 
         CanOpenSelectedReport := Variant <> '';
-        ShowFreeReport := Variant = 'free';
-        ShowFullReport := Variant = 'full';
-        ShowFullArchiveFindings := false;
-        if ShowFullReport then
-            ShowFullArchiveFindings := Links.IsFullArchiveAvailable(GetBackendDeleteIdFor(Rec));
-        ShowValidationReport := Variant = 'validation';
-        ShowMonitoringReport := Variant = 'monitoring';
+        CanOpenSelectedFindings := false;
+        case Variant of
+            'full':
+                if AccessGuard.HasFreshFullOrMonitoringAccess() then
+                    CanOpenSelectedFindings := Links.IsFullArchiveAvailable(GetBackendDeleteIdFor(Rec));
+            'validation', 'monitoring':
+                CanOpenSelectedFindings := AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode");
+        end;
     end;
 
     var
         CanOpenSelectedReport: Boolean;
-        ShowFreeReport: Boolean;
-        ShowFullReport: Boolean;
-        ShowFullArchiveFindings: Boolean;
-        ShowValidationReport: Boolean;
-        ShowMonitoringReport: Boolean;
+        CanOpenSelectedFindings: Boolean;
         EmptyStateTxt: Text[100];
         EmptyStateVisible: Boolean;
         NoScanHistoryLbl: Label 'No scan history is available yet.';
