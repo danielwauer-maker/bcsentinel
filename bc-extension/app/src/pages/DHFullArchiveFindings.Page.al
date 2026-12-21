@@ -55,6 +55,17 @@ page 53349 "DH Full Archive Findings"
         ReloadFindings();
     end;
 
+    trigger OnAfterGetCurrRecord()
+    var
+        AccessGuard: Codeunit "DH Access Guard";
+    begin
+        if not AccessGuard.HasFreshFullOrMonitoringAccess() then begin
+            Rec.Reset();
+            Rec.DeleteAll();
+            CurrPage.Close();
+        end;
+    end;
+
     procedure SetScanId(Value: Code[50])
     begin
         ScanId := Value;
@@ -63,6 +74,7 @@ page 53349 "DH Full Archive Findings"
     local procedure ReloadFindings()
     var
         Links: Codeunit "DH Report Link Mgt.";
+        AccessGuard: Codeunit "DH Access Guard";
         Findings: JsonArray;
         Item: JsonToken;
         Finding: JsonObject;
@@ -71,6 +83,9 @@ page 53349 "DH Full Archive Findings"
     begin
         Rec.Reset();
         Rec.DeleteAll();
+        AccessGuard.RefreshAccessSnapshot();
+        if not AccessGuard.HasFreshFullOrMonitoringAccess() then
+            Error('Active Full Assessment access is required.');
         Links.LoadFullFindings(ScanId, Findings);
         foreach Item in Findings do begin
             Finding := Item.AsObject();
