@@ -129,6 +129,22 @@ table 53120 "DH Scan Header"
             Caption = 'Applied Exception Count';
             MinValue = 0;
         }
+        field(37; "Archived At"; DateTime)
+        {
+            Caption = 'Archived At';
+            DataClassification = CustomerContent;
+        }
+        field(38; "Archived By"; Text[200])
+        {
+            Caption = 'Archived By';
+            DataClassification = EndUserIdentifiableInformation;
+        }
+        field(39; "Archive Reason"; Text[250])
+        {
+            Caption = 'Archive Reason';
+            DataClassification = CustomerContent;
+        }
+
     }
 
     keys
