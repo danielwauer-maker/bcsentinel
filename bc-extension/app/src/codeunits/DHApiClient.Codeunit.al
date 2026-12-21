@@ -780,6 +780,43 @@ codeunit 53100 "DH API Client"
         exit(LowerCase(Token.AsValue().AsText()) = 'data_health_score');
     end;
 
+    procedure ReadArchiveState(var Setup: Record "DH Setup"; var ArchiveRows: JsonArray)
+    var
+        Client: HttpClient;
+        Headers: HttpHeaders;
+        Response: HttpResponseMessage;
+        ResponseText: Text;
+        Payload: JsonObject;
+        Token: JsonToken;
+        IdentityMgt: Codeunit "DH Tenant Identity Mgt.";
+        ArchiveReadErr: Label 'The scan archive could not be synchronized. Existing archive information has been retained.';
+    begin
+        EnsureReadyForScan(Setup);
+        Headers := Client.DefaultRequestHeaders();
+        Headers.Add('X-Tenant-Id', Setup."Tenant ID");
+        Headers.Add('X-Api-Token', GetApiToken(Setup));
+        if not Client.Get(BuildUrl(Setup."API Base URL", '/scan/' + Setup."Tenant ID" + '/archive-state'), Response) then
+            Error(ArchiveReadErr);
+        if not Response.IsSuccessStatusCode() then
+            Error(ArchiveReadErr);
+        Response.Content.ReadAs(ResponseText);
+        if not Payload.ReadFrom(ResponseText) then
+            Error(ArchiveReadErr);
+        if not Payload.Get('tenant_id', Token) then
+            Error(ArchiveReadErr);
+        if GetJsonTokenText(Token) <> Setup."Tenant ID" then
+            Error(ArchiveReadErr);
+        if not Payload.Get('company_id', Token) then
+            Error(ArchiveReadErr);
+        if LowerCase(DelChr(GetJsonTokenText(Token), '=', '{}')) <> LowerCase(DelChr(IdentityMgt.GetCompanyId(), '=', '{}')) then
+            Error(ArchiveReadErr);
+        if not Payload.Get('archived_scans', Token) then
+            Error(ArchiveReadErr);
+        if not Token.IsArray() then
+            Error(ArchiveReadErr);
+        ArchiveRows := Token.AsArray();
+    end;
+
     procedure DeleteScanFromBackend(var Setup: Record "DH Setup"; ScanId: Code[50])
     var
         Client: HttpClient;
