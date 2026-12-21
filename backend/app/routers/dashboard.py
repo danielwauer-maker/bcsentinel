@@ -428,8 +428,8 @@ def dashboard_scan_archive(
                 or membership.tenant_id != payload.tenant_id
                 or tenant.tenant_id != payload.tenant_id):
             raise HTTPException(status_code=403, detail="archive_owner_required")
-        if tenant.status != "active":
-            raise HTTPException(status_code=403, detail="tenant_not_active")
+        from app.services.tenant_access_service import enforce_tenant_is_active
+        enforce_tenant_is_active(db, tenant.tenant_id)
         try:
             scan = set_scan_archived(
                 db, tenant_id=tenant.tenant_id, company_id=tenant.bc_company_id,
