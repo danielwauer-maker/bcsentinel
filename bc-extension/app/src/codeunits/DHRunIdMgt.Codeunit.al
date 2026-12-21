@@ -43,9 +43,15 @@ codeunit 53145 "DH Run ID Mgt."
     begin
         // Existing generated IDs already contain a date and a daily sequence.
         // Never change the technical identifier used by existing callers.
-        if (StrLen(TechnicalId) < 20) or (CopyStr(TechnicalId, 1, 4) <> 'RUN_') then
+        if (StrLen(TechnicalId) <> 49) or (CopyStr(TechnicalId, 1, 4) <> 'RUN_') then
             exit(TechnicalId);
         if (CopyStr(TechnicalId, 13, 1) <> '_') or (CopyStr(TechnicalId, 20, 1) <> '_') then
+            exit(TechnicalId);
+        if DelChr(CopyStr(TechnicalId, 5, 8), '=', '0123456789') <> '' then
+            exit(TechnicalId);
+        if DelChr(CopyStr(TechnicalId, 14, 6), '=', '0123456789') <> '' then
+            exit(TechnicalId);
+        if DelChr(CopyStr(TechnicalId, 21, 29), '=', '0123456789ABCDEFabcdef') <> '' then
             exit(TechnicalId);
         if not Evaluate(Counter, CopyStr(TechnicalId, 14, 6)) then
             exit(TechnicalId);
