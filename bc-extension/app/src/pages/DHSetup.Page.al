@@ -1840,6 +1840,9 @@
     end;
 
     local procedure LoadLastScan(var LastRun: Record "DH Deep Scan Run")
+    var
+        AccessGuard: Codeunit "DH Access Guard";
+        ImpactUnavailableLbl: Label 'Not available';
     begin
         Clear(LastRun);
         LastScanRunIdTxt := '';
@@ -1847,6 +1850,7 @@
         LastScanScoreTxt := '';
         LastScanIssuesValue := 0;
         LastScanEstimatedImpactTxt := '';
+        LastScanLossStyle := 'Standard';
         LastScanDurationTxt := '';
         LastScanStatusTxt := '';
         ShowNoScanNotice := true;
@@ -1867,12 +1871,18 @@
         LastScanDateValue := LastRun."Requested At";
         LastScanScoreTxt := StrSubstNo('%1 / 100', LastRun."Deep Score");
         LastScanIssuesValue := LastRun."Issues Count";
-        LastScanEstimatedImpactTxt := GetLocalAmountText(LastRun."Estimated Loss (EUR)");
+        LastScanEstimatedImpactTxt := ImpactUnavailableLbl;
+        LastScanLossStyle := 'Standard';
+        if (LowerCase(LastRun."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) and
+           AccessGuard.HasFreshCapability('issues_access')
+        then begin
+            LastScanEstimatedImpactTxt := GetLocalAmountText(LastRun."Estimated Loss (EUR)");
+            LastScanLossStyle := GetAmountStyle(LastRun."Estimated Loss (EUR)");
+        end;
         LastScanDurationTxt := GetDurationText(LastRun);
         LastScanStatusTxt := GetDeepScanStatusDisplay(LastRun);
         LastScanScoreStyle := GetScoreStyle(LastRun."Deep Score");
         LastScanIssuesStyle := GetIssueStyle(LastRun."Issues Count");
-        LastScanLossStyle := GetAmountStyle(LastRun."Estimated Loss (EUR)");
         LastScanStatusStyle := GetRunStatusStyle(LastRun);
     end;
 
