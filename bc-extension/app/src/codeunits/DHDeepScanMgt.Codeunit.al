@@ -64,6 +64,12 @@ codeunit 53124 "DH Deep Scan Mgt."
 
         RefreshActiveRunsFromBackend(Setup);
 
+        // Resolve legacy callers before recovery so a paid scan cannot resume a Free or QA request.
+        if RequestedScanMode = '' then begin
+            ApiClient.RefreshLicenseStatus(Setup);
+            RequestedScanMode := GetDeepScanMode(Setup, TriggerContext);
+        end;
+
         if FindUnacceptedRun(RequestedScanMode, DeepScanRun) then begin
             StartBackendScanWithRecovery(Setup, DeepScanRun, DeepScanRun."Total Modules");
             if StartInNewSession then
@@ -397,8 +403,9 @@ codeunit 53124 "DH Deep Scan Mgt."
         EmptyGuid: Guid;
     begin
         DeepScanRun.Reset();
-        if ScanMode <> '' then
-            DeepScanRun.SetRange("Scan Mode", ScanMode);
+        if ScanMode = '' then
+            exit(false);
+        DeepScanRun.SetRange("Scan Mode", ScanMode);
         DeepScanRun.SetFilter("Client Request ID", '<>%1', EmptyGuid);
         DeepScanRun.SetFilter("Start Request Status", '%1|%2', DeepScanRun."Start Request Status"::Pending, DeepScanRun."Start Request Status"::RetryRequired);
         exit(DeepScanRun.FindLast());
