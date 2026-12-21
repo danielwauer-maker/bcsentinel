@@ -12,7 +12,7 @@
         {
             group(OverviewStatus)
             {
-                Caption = 'Overview and Status';
+                Caption = 'Overview';
 
                 field(ConnectionStatusDisplay; ConnectionStatusTxt)
                 {
@@ -33,7 +33,7 @@
                 field(CurrentProductPlanDisplay; ProductAccessTxt)
                 {
                     ApplicationArea = All;
-                    Caption = 'Current Product Plan';
+                    Caption = 'Active Product Access';
                     Editable = false;
                     ToolTip = 'Shows the current product access from the locally stored access snapshot.';
                 }
@@ -70,6 +70,7 @@
                 }
                 field(NextScheduledScanDisplay; Rec."Next Scheduled Scan")
                 {
+                    Visible = CanUseScheduler;
                     ApplicationArea = All;
                     Caption = 'Next Scheduled Scan';
                     Editable = false;
@@ -77,6 +78,7 @@
                 }
                 field(MonitoringEnabledDisplay; Rec."Monitoring Active")
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     Caption = 'Monitoring Enabled';
                     Editable = false;
@@ -87,7 +89,7 @@
 
             group(SubscriptionStatus)
             {
-                Caption = 'Product and Access';
+                Caption = 'Products and Access';
 
                 field(SubscriptionStatusDisplay; SubscriptionStatusTxt)
                 {
@@ -99,6 +101,7 @@
                 }
                 field(ProductAccessDisplay; ProductAccessTxt)
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     Caption = 'Product Access';
                     Editable = false;
@@ -134,6 +137,7 @@
                 }
                 field(DashboardAccessDisplay; Rec.GetDashboardAccessDisplay())
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     Caption = 'Dashboard Access';
                     ToolTip = 'Shows whether Free Dashboard access is unavailable, time-limited, or unlimited.';
@@ -148,6 +152,7 @@
                 }
                 field(PremiumUntil; Rec."Premium Until")
                 {
+                    Visible = ShowProductExpiry;
                     ApplicationArea = All;
                     Caption = 'Product Access Until';
                     Editable = false;
@@ -155,6 +160,7 @@
                 }
                 field(MonitoringUntil; Rec."Monitoring Until")
                 {
+                    Visible = CanUseScheduler;
                     ApplicationArea = All;
                     Caption = 'Monitoring Until';
                     Editable = false;
@@ -162,6 +168,7 @@
                 }
                 field("Last License Check"; Rec."Last License Check")
                 {
+                    Visible = false;
                     ApplicationArea = All;
                     ToolTip = 'Specifies Last Product Access Check.';
                     Editable = false;
@@ -170,7 +177,7 @@
 
             group(ScanConfiguration)
             {
-                Caption = 'Scan Configuration';
+                Caption = 'Analysis Scope';
 
                 field(ActiveModulesSummary; ActiveModulesTxt)
                 {
@@ -213,7 +220,8 @@
 
             group(ScheduledScans)
             {
-                Caption = 'Scheduled Scans';
+                Caption = 'Scan Scheduling';
+                Visible = CanUseScheduler;
 
                 field(SchedulerNotice; SchedulerNoticeTxt)
                 {
@@ -548,7 +556,7 @@
 
             group(ModuleHealthScores)
             {
-                Caption = 'Module Health Scores (Last Scan)';
+                Caption = 'Data Quality by Module';
 
                 field(ModuleScoresNotice; ModuleScoresNoticeTxt)
                 {
@@ -601,7 +609,7 @@
                 field(LastScanIssues; LastScanIssuesValue)
                 {
                     ApplicationArea = All;
-                    Caption = 'Issues';
+                    Caption = 'Findings';
                     Editable = false;
                     StyleExpr = LastScanIssuesStyle;
                     ToolTip = 'Specifies the issue count from the last scan.';
@@ -609,10 +617,10 @@
                 field(LastScanEstimatedImpact; LastScanEstimatedImpactTxt)
                 {
                     ApplicationArea = All;
-                    Caption = 'Estimated Impact';
+                    Caption = 'Business Impact';
                     Editable = false;
                     StyleExpr = LastScanLossStyle;
-                    ToolTip = 'Specifies the estimated impact from the last scan in local currency.';
+                    ToolTip = 'Shows the qualitative business impact for Free scans and the modeled financial impact when authorized.';
                 }
                 field(LastScanDuration; LastScanDurationTxt)
                 {
@@ -743,7 +751,7 @@
         {
             action(StartScan)
             {
-                Caption = 'Start Free Data Health Score';
+                Caption = 'Start Free Data Health Check';
                 ToolTip = 'Starts the free BCSentinel Data Health Score and opens the scan monitor.';
                 Image = Start;
                 ApplicationArea = All;
@@ -856,7 +864,7 @@
 
             group(SettingsActions)
             {
-                Caption = 'Settings';
+                Caption = 'Configuration';
                 Image = Setup;
 
                 action(SelectModules)
@@ -889,7 +897,7 @@
 
                 action(OpenDHExceptions)
                 {
-                    Caption = 'DH Exceptions';
+                    Caption = 'Data Health Exceptions';
                     ToolTip = 'Opens the central list of active and inactive Data Health exceptions.';
                     Image = View;
                     ApplicationArea = All;
@@ -903,7 +911,7 @@
 
             group(ScanMenu)
             {
-                Caption = 'Scan';
+                Caption = 'Scans and Reports';
                 Image = Start;
 
                 action(StartScanFromMenu)
@@ -951,7 +959,7 @@
 
                 action(OpenLatestScanMonitor)
                 {
-                    Caption = 'Open Current Scan';
+                    Caption = 'Scan Details';
                     ToolTip = 'Opens the scan monitor for the latest deep scan.';
                     Image = ViewDetails;
                     ApplicationArea = All;
@@ -965,7 +973,7 @@
 
                 action(ViewScanHistory)
                 {
-                    Caption = 'Open Scan History';
+                    Caption = 'Scan History';
                     ToolTip = 'Opens the BCSentinel scan history.';
                     Image = List;
                     ApplicationArea = All;
@@ -1058,7 +1066,8 @@
 
             group(SchedulerActions)
             {
-                Caption = 'Scheduler';
+                Caption = 'Scan Scheduling';
+                Visible = CanUseScheduler;
                 Image = Calendar;
 
                 action(EnableScheduler)
@@ -1166,7 +1175,7 @@
 
             group(AdministrativeActions)
             {
-                Caption = 'Administrative Actions';
+                Caption = 'Administration';
                 Image = Administration;
 
                 action(ResetRegistrationAdmin)
@@ -1174,6 +1183,7 @@
                     Caption = 'Reset Cached Registration';
                     ToolTip = 'Clears only the local cached registration and access status. Tenant identity, API token, purchases, and scan history are preserved.';
                     ApplicationArea = All;
+                    AccessByPermission = Codeunit "DH Sandbox Reset Mgt." = X;
                     Image = ResetStatus;
                     Enabled = CanResetRegistration;
 
@@ -1195,10 +1205,9 @@
                     Caption = 'Reset Sandbox BCSentinel Data';
                     ToolTip = 'Permanently removes this company''s local BCSentinel data, registration and token. This is available only in a Business Central sandbox.';
                     ApplicationArea = All;
+                    Visible = IsSandboxEnvironment;
                     Image = Delete;
-                    Promoted = true;
-                    PromotedCategory = Process;
-                    PromotedOnly = false;
+                    Promoted = false;
                     AccessByPermission = Codeunit "DH Sandbox Reset Mgt." = X;
 
                     trigger OnAction()
@@ -1226,6 +1235,7 @@
                     Caption = 'Diagnose Findings Persistence';
                     ToolTip = 'Shows non-sensitive local findings persistence counts for the latest completed scan. Available only to authorized users in a sandbox.';
                     ApplicationArea = All;
+                    Visible = IsSandboxEnvironment;
                     Image = TestFile;
                     AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
 
@@ -1240,12 +1250,12 @@
 
             group(SubscriptionActions)
             {
-                Caption = 'Subscription';
+                Caption = 'Products and Access';
                 Image = Payment;
 
                 action(BuyFullAnalysis)
                 {
-                    Caption = 'Buy Full Analysis';
+                    Caption = 'Buy Full Assessment';
                     ApplicationArea = All;
                     Image = Add;
                     ToolTip = 'Opens the secure BCSentinel checkout for Full Analysis.';
@@ -1328,6 +1338,8 @@
         ShowSandboxQAScan: Boolean;
         ShowValidationCheckRequiresFreeScore: Boolean;
         CanSelectScanChecks: Boolean;
+        IsSandboxEnvironment: Boolean;
+        ShowProductExpiry: Boolean;
         CanUseScheduler: Boolean;
         CanEditSchedulerDetails: Boolean;
         CanOpenDashboard: Boolean;
@@ -1567,8 +1579,11 @@
     var
         HasCompletedFreeScore: Boolean;
         HasOneTimeAccess: Boolean;
+        EnvironmentInfo: Codeunit "Environment Information";
         ScanCheckMgt: Codeunit "DH Scan Check Mgt.";
     begin
+        IsSandboxEnvironment := EnvironmentInfo.IsSandbox();
+        ShowProductExpiry := DelChr(Rec."Premium Until", '<>', ' ') <> '';
         HasCompletedFreeScore := HasCompletedDataHealthScore();
         HasOneTimeAccess :=
             Rec."Premium Enabled" or
@@ -1576,13 +1591,13 @@
         CanRegisterTenant := Rec.IsRegistrationReady();
         ShowRegisterTenant := not Rec.Registered;
         ShowRegistrationPreparation := not Rec.Registered;
-        ShowOpenLatestFindings := Rec.Registered;
+        ShowOpenLatestFindings := Rec.Registered and Rec."Can View Issue Details";
         CanResetRegistration :=
             Rec.Registered or
             (Rec."Tenant ID" <> '') or
             (Rec."Registration Date" <> 0DT) or
             HasStoredApiToken();
-        CanStartFreeDataHealthScore := (Rec."Tenant ID" <> '') and not HasCompletedFreeScore;
+        CanStartFreeDataHealthScore := Rec.Registered and (Rec."Tenant ID" <> '') and not HasCompletedFreeScore and Rec."Can Run Data Health Score" and not Rec."Free Assessment Used";
         ShowStartFreeDataHealthScore := not HasCompletedFreeScore;
         ShowFreeDataHealthScoreCompleted := HasCompletedFreeScore;
         CanStartValidationCheck :=
@@ -1590,7 +1605,7 @@
             (Rec."Validation Credits Available" > 0);
         CanStartMonitoringScan := (Rec."Tenant ID" <> '') and HasCompletedFreeScore and Rec."Monitoring Active";
         ShowStartValidationCheck := HasCompletedFreeScore;
-        ShowSandboxQAScan := Rec."Sandbox QA Scan Available";
+        ShowSandboxQAScan := IsSandboxEnvironment and Rec."Sandbox QA Scan Available";
         CanStartSandboxQAScan := (Rec."Tenant ID" <> '') and Rec."Sandbox QA Scan Available";
         ShowValidationCheckRequiresFreeScore := not HasCompletedFreeScore;
         CanSelectScanChecks := (Rec."Tenant ID" <> '') and ScanCheckMgt.HasSelectionAccess();
@@ -1601,7 +1616,7 @@
         CanOpenLatestReport := LatestCompletedScanExists();
         UpdateSchedulerVisibility();
         ShowBuyFullAnalysis := (Rec."Tenant ID" <> '') and not Rec."Monitoring Active" and not HasOneTimeAccess;
-        ShowBuyValidationCheck := (Rec."Tenant ID" <> '') and not Rec."Monitoring Active" and HasCompletedFreeScore;
+        ShowBuyValidationCheck := (Rec."Tenant ID" <> '') and HasCompletedFreeScore;
         ShowStartMonitoring := (Rec."Tenant ID" <> '') and not Rec."Monitoring Active";
         UpdateRegistrationGuidance();
     end;
@@ -1751,19 +1766,26 @@
     end;
 
     local procedure UpdateLatestRating(var LastRun: Record "DH Deep Scan Run")
+    var
+        CriticalRatingLbl: Label 'Critical';
+        UnknownRatingLbl: Label 'Not assessed';
+        MediumRatingLbl: Label 'Medium';
     begin
-        if LastRun."Entry No." = 0 then begin
-            LatestRatingTxt := NoScanLbl;
+        if (LastRun."Entry No." = 0) or (LastRun.Status <> LastRun.Status::Completed) then begin
+            LatestRatingTxt := UnknownRatingLbl;
             exit;
         end;
 
-        if LastRun."Deep Score" >= 90 then
-            LatestRatingTxt := RatingExcellentLbl
-        else
-            if LastRun."Deep Score" >= 70 then
-                LatestRatingTxt := RatingGoodLbl
+        case LowerCase(Format(LastRun."Rating")) of
+            'good', 'excellent':
+                LatestRatingTxt := RatingGoodLbl;
+            'medium', 'moderate', 'warning', 'high':
+                LatestRatingTxt := MediumRatingLbl;
+            'critical':
+                LatestRatingTxt := CriticalRatingLbl;
             else
-                LatestRatingTxt := RatingNeedsAttentionLbl;
+                LatestRatingTxt := UnknownRatingLbl;
+        end;
     end;
 
     local procedure LatestCompletedScanExists(): Boolean
@@ -1780,12 +1802,21 @@
         DeepScanRun: Record "DH Deep Scan Run";
         AccessGuard: Codeunit "DH Access Guard";
         FindingsPage: Page "DH Deep Scan Findings List";
+        ArchiveFindingsPage: Page "DH Full Archive Findings";
+        ReportLinks: Codeunit "DH Report Link Mgt.";
     begin
         AccessGuard.EnsureIssuesAccess();
         DeepScanRun.SetCurrentKey("Requested At");
+        DeepScanRun.SetRange(Status, DeepScanRun.Status::Completed);
         DeepScanRun.Ascending(false);
         if not DeepScanRun.FindFirst() then
             Error(NoScanLbl);
+
+        if ReportLinks.GetCompletedReportVariant(DeepScanRun) = 'full' then begin
+            ArchiveFindingsPage.SetScanId(DeepScanRun."Run ID");
+            ArchiveFindingsPage.RunModal();
+            exit;
+        end;
 
         FindingsPage.SetDeepScanEntryNo(DeepScanRun."Entry No.");
         FindingsPage.Run();
@@ -1869,8 +1900,10 @@
         ModuleScoresNoticeTxt := '';
         LastScanRunIdTxt := LastRun."Run ID";
         LastScanDateValue := LastRun."Requested At";
-        LastScanScoreTxt := StrSubstNo('%1 / 100', LastRun."Deep Score");
-        LastScanIssuesValue := LastRun."Issues Count";
+        if LastRun.Status = LastRun.Status::Completed then begin
+            LastScanScoreTxt := StrSubstNo('%1 / 100', LastRun."Deep Score");
+            LastScanIssuesValue := LastRun."Issues Count";
+        end;
         LastScanEstimatedImpactTxt := ImpactUnavailableLbl;
         LastScanLossStyle := 'Standard';
         if LowerCase(LastRun."Scan Mode") = 'data_health_score' then
@@ -1889,33 +1922,60 @@
 
     local procedure UpdateModuleScoreTexts(var LastRun: Record "DH Deep Scan Run")
     begin
-        SystemModuleScoreTxt := FormatModuleScore(LastRun."System Score");
-        FinanceModuleScoreTxt := FormatModuleScore(LastRun."Finance Score");
-        SalesModuleScoreTxt := FormatModuleScore(LastRun."Sales Score");
-        PurchasingModuleScoreTxt := FormatModuleScore(LastRun."Purchasing Score");
-        InventoryModuleScoreTxt := FormatModuleScore(LastRun."Inventory Score");
-        CRMModuleScoreTxt := FormatModuleScore(LastRun."CRM Score");
-        ManufacturingModuleScoreTxt := FormatModuleScore(LastRun."Manufacturing Score");
-        ServiceModuleScoreTxt := FormatModuleScore(LastRun."Service Score");
-        JobsModuleScoreTxt := FormatModuleScore(LastRun."Jobs Score");
-        HRModuleScoreTxt := FormatModuleScore(LastRun."HR Score");
+        SystemModuleScoreTxt := FormatModuleScore(LastRun."System Score", LastRun."System Progress %", LastRun.Status = LastRun.Status::Completed);
+        FinanceModuleScoreTxt := FormatModuleScore(LastRun."Finance Score", LastRun."Finance Progress %", LastRun.Status = LastRun.Status::Completed);
+        SalesModuleScoreTxt := FormatModuleScore(LastRun."Sales Score", LastRun."Sales Progress %", LastRun.Status = LastRun.Status::Completed);
+        PurchasingModuleScoreTxt := FormatModuleScore(LastRun."Purchasing Score", LastRun."Purchasing Progress %", LastRun.Status = LastRun.Status::Completed);
+        InventoryModuleScoreTxt := FormatModuleScore(LastRun."Inventory Score", LastRun."Inventory Progress %", LastRun.Status = LastRun.Status::Completed);
+        CRMModuleScoreTxt := FormatModuleScore(LastRun."CRM Score", LastRun."CRM Progress %", LastRun.Status = LastRun.Status::Completed);
+        ManufacturingModuleScoreTxt := FormatModuleScore(LastRun."Manufacturing Score", LastRun."Manufacturing Progress %", LastRun.Status = LastRun.Status::Completed);
+        ServiceModuleScoreTxt := FormatModuleScore(LastRun."Service Score", LastRun."Service Progress %", LastRun.Status = LastRun.Status::Completed);
+        JobsModuleScoreTxt := FormatModuleScore(LastRun."Jobs Score", LastRun."Jobs Progress %", LastRun.Status = LastRun.Status::Completed);
+        HRModuleScoreTxt := FormatModuleScore(LastRun."HR Score", LastRun."HR Progress %", LastRun.Status = LastRun.Status::Completed);
 
-        SystemModuleScoreStyle := GetScoreStyle(LastRun."System Score");
-        FinanceModuleScoreStyle := GetScoreStyle(LastRun."Finance Score");
-        SalesModuleScoreStyle := GetScoreStyle(LastRun."Sales Score");
-        PurchasingModuleScoreStyle := GetScoreStyle(LastRun."Purchasing Score");
-        InventoryModuleScoreStyle := GetScoreStyle(LastRun."Inventory Score");
-        CRMModuleScoreStyle := GetScoreStyle(LastRun."CRM Score");
-        ManufacturingModuleScoreStyle := GetScoreStyle(LastRun."Manufacturing Score");
-        ServiceModuleScoreStyle := GetScoreStyle(LastRun."Service Score");
-        JobsModuleScoreStyle := GetScoreStyle(LastRun."Jobs Score");
-        HRModuleScoreStyle := GetScoreStyle(LastRun."HR Score");
+        SystemModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."System Progress %" = 100) and (LastRun."System Score" < 100) then
+            SystemModuleScoreStyle := GetScoreStyle(LastRun."System Score");
+        FinanceModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Finance Progress %" = 100) and (LastRun."Finance Score" < 100) then
+            FinanceModuleScoreStyle := GetScoreStyle(LastRun."Finance Score");
+        SalesModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Sales Progress %" = 100) and (LastRun."Sales Score" < 100) then
+            SalesModuleScoreStyle := GetScoreStyle(LastRun."Sales Score");
+        PurchasingModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Purchasing Progress %" = 100) and (LastRun."Purchasing Score" < 100) then
+            PurchasingModuleScoreStyle := GetScoreStyle(LastRun."Purchasing Score");
+        InventoryModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Inventory Progress %" = 100) and (LastRun."Inventory Score" < 100) then
+            InventoryModuleScoreStyle := GetScoreStyle(LastRun."Inventory Score");
+        CRMModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."CRM Progress %" = 100) and (LastRun."CRM Score" < 100) then
+            CRMModuleScoreStyle := GetScoreStyle(LastRun."CRM Score");
+        ManufacturingModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Manufacturing Progress %" = 100) and (LastRun."Manufacturing Score" < 100) then
+            ManufacturingModuleScoreStyle := GetScoreStyle(LastRun."Manufacturing Score");
+        ServiceModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Service Progress %" = 100) and (LastRun."Service Score" < 100) then
+            ServiceModuleScoreStyle := GetScoreStyle(LastRun."Service Score");
+        JobsModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Jobs Progress %" = 100) and (LastRun."Jobs Score" < 100) then
+            JobsModuleScoreStyle := GetScoreStyle(LastRun."Jobs Score");
+        HRModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."HR Progress %" = 100) and (LastRun."HR Score" < 100) then
+            HRModuleScoreStyle := GetScoreStyle(LastRun."HR Score");
     end;
 
-    local procedure FormatModuleScore(Score: Integer): Text[50]
+    local procedure FormatModuleScore(Score: Integer; Progress: Integer; ScanCompleted: Boolean): Text[50]
+    var
+        NotAssessedLbl: Label 'Not assessed';
+        UsageUnverifiedLbl: Label '100 / 100 - usage unverified';
     begin
         if ShowNoScanNotice then
             exit('-');
+        if not ScanCompleted or (Progress <> 100) then
+            exit(NotAssessedLbl);
+        if Score = 100 then
+            exit(UsageUnverifiedLbl);
 
         exit(StrSubstNo('%1 / 100', Score));
     end;
