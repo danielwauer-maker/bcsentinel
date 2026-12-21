@@ -258,7 +258,6 @@
             group(HistoryAdministration)
             {
                 Caption = 'Administration';
-                AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
 
                 action(ReconcileScanHistory)
                 {
