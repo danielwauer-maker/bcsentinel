@@ -104,12 +104,29 @@ def test_full_and_monitoring_unlock_findings_and_free_copy_stays_limited():
     setup = _al("tables/DHSetup.Table.al")
 
     for source in (findings_list, findings_part):
-        assert "AccessGuard.HasFreshFullOrMonitoringAccess()" in source
+        # Local findings must remain scan-bound; paid Full uses the archive instead.
+        assert "HasBoundDetailAccess()" in source
+        assert 'AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode")' in source
         assert (
             "Detailed data-quality issues, root causes, and recommended actions are included in Full Assessment. "
             "Start a Full Assessment to unlock this information."
         ) in source
         assert 'if Setup."Premium Enabled" then' not in source
+    archive_page = _al("pages/DHFullArchiveFindings.Page.al")
+    report_links = _al("codeunits/DHReportLinkMgt.Codeunit.al")
+    guard = _al("codeunits/DHAccessGuard.Codeunit.al")
+    assert "SourceTableTemporary = true;" in archive_page
+    assert "AccessGuard.HasFreshFullOrMonitoringAccess()" in archive_page
+    assert "Links.LoadFullFindings(ScanId, Findings)" in archive_page
+    assert "/full-findings" in report_links
+    financial_guard = guard.split("procedure HasFreshFinancialDisplayAccess", 1)[1].split("procedure ", 1)[0]
+    assert "'data_health_score'" not in financial_guard
+    assert "'monitoring'" in financial_guard
+    assert "'validation'" in financial_guard
+    for page in ("pages/DHDeepScanRuns.Page.al", "pages/DHDeepScanMonitor.Page.al"):
+        action = _al(page).split("action(OpenAllIssues)", 1)[1].split("action(", 1)[0]
+        assert "if ShowFullReport then begin" in action
+        assert "ArchiveFindingsPage.RunModal();" in action
     assert "Unlimited – Free" in setup
     assert "In development" in setup
     assert "Full Assessment required" in setup
