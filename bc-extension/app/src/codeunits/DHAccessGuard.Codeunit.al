@@ -144,8 +144,9 @@ codeunit 53195 "DH Access Guard"
         if (Setup."Access Snapshot Expires At" - Setup."Access Server Time UTC") > 60000 then
             exit(false);
 
-        MaximumLocalAge := Setup."Access Snapshot Received At" + 60000;
-        if (CurrentDateTime() < Setup."Access Snapshot Received At") or (CurrentDateTime() > MaximumLocalAge) then
+        MaximumLocalAge := Setup."Access Snapshot Received At" +
+            (Setup."Access Snapshot Expires At" - Setup."Access Server Time UTC");
+        if (CurrentDateTime() < Setup."Access Snapshot Received At") or (CurrentDateTime() >= MaximumLocalAge) then
             exit(false);
         if LowerCase(Setup."Access Snapshot Tenant ID") <> LowerCase(Setup."Tenant ID") then
             exit(false);
