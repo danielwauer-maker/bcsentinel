@@ -1175,7 +1175,7 @@
 
             group(AdministrativeActions)
             {
-                Caption = 'Administrative Actions';
+                Caption = 'Administration';
                 Image = Administration;
 
                 action(ResetRegistrationAdmin)
@@ -1249,12 +1249,12 @@
 
             group(SubscriptionActions)
             {
-                Caption = 'Subscription';
+                Caption = 'Products and Access';
                 Image = Payment;
 
                 action(BuyFullAnalysis)
                 {
-                    Caption = 'Buy Full Analysis';
+                    Caption = 'Buy Full Assessment';
                     ApplicationArea = All;
                     Image = Add;
                     ToolTip = 'Opens the secure BCSentinel checkout for Full Analysis.';
@@ -1762,19 +1762,26 @@
     end;
 
     local procedure UpdateLatestRating(var LastRun: Record "DH Deep Scan Run")
+    var
+        CriticalRatingLbl: Label 'Critical';
+        UnknownRatingLbl: Label 'Not assessed';
+        MediumRatingLbl: Label 'Medium';
     begin
-        if LastRun."Entry No." = 0 then begin
-            LatestRatingTxt := NoScanLbl;
+        if (LastRun."Entry No." = 0) or (LastRun.Status <> LastRun.Status::Completed) then begin
+            LatestRatingTxt := UnknownRatingLbl;
             exit;
         end;
 
-        if LastRun."Deep Score" >= 90 then
-            LatestRatingTxt := RatingExcellentLbl
-        else
-            if LastRun."Deep Score" >= 70 then
-                LatestRatingTxt := RatingGoodLbl
+        case LowerCase(Format(LastRun."Rating")) of
+            'good', 'excellent':
+                LatestRatingTxt := RatingGoodLbl;
+            'medium', 'moderate', 'warning', 'high':
+                LatestRatingTxt := MediumRatingLbl;
+            'critical':
+                LatestRatingTxt := CriticalRatingLbl;
             else
-                LatestRatingTxt := RatingNeedsAttentionLbl;
+                LatestRatingTxt := UnknownRatingLbl;
+        end;
     end;
 
     local procedure LatestCompletedScanExists(): Boolean
@@ -1889,8 +1896,10 @@
         ModuleScoresNoticeTxt := '';
         LastScanRunIdTxt := LastRun."Run ID";
         LastScanDateValue := LastRun."Requested At";
-        LastScanScoreTxt := StrSubstNo('%1 / 100', LastRun."Deep Score");
-        LastScanIssuesValue := LastRun."Issues Count";
+        if LastRun.Status = LastRun.Status::Completed then begin
+            LastScanScoreTxt := StrSubstNo('%1 / 100', LastRun."Deep Score");
+            LastScanIssuesValue := LastRun."Issues Count";
+        end;
         LastScanEstimatedImpactTxt := ImpactUnavailableLbl;
         LastScanLossStyle := 'Standard';
         if LowerCase(LastRun."Scan Mode") = 'data_health_score' then
