@@ -969,6 +969,37 @@ def delete_scan(
     raise HTTPException(status_code=409, detail="scan_deletion_disabled")
 
 
+@router.get("/scan/{tenant_id}/archive-state")
+def get_scan_archive_state(
+    tenant_id: str,
+    tenant_auth: tuple[str, str] = Depends(require_tenant_headers),
+):
+    from app.services.scan_company_service import canonical_company_id
+
+    header_tenant_id, credential = tenant_auth
+    enforce_tenant_match(tenant_id, header_tenant_id, "Path tenant_id")
+    with SessionLocal() as db:
+        tenant = load_authenticated_tenant(db, header_tenant_id, credential)
+        try:
+            company_id = canonical_company_id(tenant.bc_company_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail="scan_company_unverified") from exc
+        scans = db.scalars(select(Scan).where(
+            Scan.tenant_id == tenant_id,
+            Scan.bc_company_id == company_id,
+            Scan.archived_at_utc.is_not(None),
+        ).order_by(Scan.scan_id)).all()
+        # Metadata only; no findings, amounts, or personal actor identifiers.
+        return jsonable_encoder({
+            "tenant_id": tenant_id,
+            "company_id": company_id,
+            "archived_scans": [
+                {"scan_id": scan.scan_id, "archived_at_utc": scan.archived_at_utc}
+                for scan in scans
+            ],
+        })
+
+
 class ScanArchiveRequest(BaseModel):
     archived: bool
     reason: str = Field(min_length=1, max_length=250)
