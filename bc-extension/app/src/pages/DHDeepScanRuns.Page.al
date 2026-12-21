@@ -260,54 +260,11 @@
                 Caption = 'Administration';
                 AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
 
-                action(DeleteSelectedScan)
-                {
-                    AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
-                    Caption = 'Delete Selected Scan(s)';
-                    ToolTip = 'Deletes the selected scan history entries after confirmation.';
-                    ApplicationArea = All;
-                    Image = Delete;
-                    Scope = Repeater;
-
-                    trigger OnAction()
-                    begin
-                        EnsureHistoryAdministrationAccess();
-                        DeleteSelectedScans();
-                    end;
-                }
-
-                action(DeleteCurrentScan)
-                {
-                    AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
-                    Caption = 'Delete This Scan';
-                    ToolTip = 'Deletes the current scan history entry after confirmation.';
-                    ApplicationArea = All;
-                    Image = Delete;
-                    Scope = Repeater;
-
-                    trigger OnAction()
-                    var
-                        Setup: Record "DH Setup";
-                        ApiClient: Codeunit "DH API Client";
-                    begin
-                        EnsureHistoryAdministrationAccess();
-                        if Rec."Entry No." = 0 then
-                            Error(SelectScanErr);
-
-                        if not Confirm(DeleteOneQst, false, Rec.GetDisplayRunId()) then
-                            exit;
-
-                        DeleteSingleScan(Rec, Setup, ApiClient);
-                        CurrPage.Update(false);
-                        Message(DeleteOneMsg);
-                    end;
-                }
-
                 action(ReconcileScanHistory)
                 {
                     AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
                     Caption = 'Reconcile Scan History';
-                    ToolTip = 'Synchronizes the Business Central scan history with the backend.';
+                    ToolTip = 'Compares the Business Central scan history with the backend without deleting records.';
                     ApplicationArea = All;
                     Image = RefreshLines;
 
@@ -428,8 +385,8 @@
         ManualScanLbl: Label 'Manual Scan';
         MediumLbl: Label 'Medium';
         MonitoringScanLbl: Label 'Monitoring Scan';
-        ReconcileQst: Label 'This synchronizes the backend scan history with the current Business Central scan list and removes orphan backend scans. Continue?';
-        ReconcileMsg: Label 'Scan history successfully synchronized with the backend.';
+        ReconcileQst: Label 'Compare Business Central scan history with the backend without deleting records. Continue?';
+        ReconcileMsg: Label 'Non-destructive scan history comparison completed.';
         RunningLbl: Label 'Running';
         RejectedLbl: Label 'Rejected';
         UnknownLbl: Label 'Unknown';
@@ -456,68 +413,6 @@
     begin
         if not Diagnostics.ExecutePermission() then
             Error(AdminRequiredErr);
-    end;
-
-    local procedure DeleteSingleScan(var ScanHeader: Record "DH Scan Header"; var Setup: Record "DH Setup"; var ApiClient: Codeunit "DH API Client")
-    var
-        BackendDeleteId: Code[50];
-    begin
-        BackendDeleteId := GetBackendDeleteIdFor(ScanHeader);
-
-        if Setup.Get('SETUP') then
-            if (Setup."Tenant ID" <> '') and HasApiToken(Setup) and (BackendDeleteId <> '') then
-                ApiClient.DeleteScanFromBackend(Setup, BackendDeleteId);
-
-        DeleteLinkedDeepRunIfNeededFor(ScanHeader);
-        ScanHeader.Delete(true);
-    end;
-
-    local procedure DeleteSelectedScans()
-    var
-        Setup: Record "DH Setup";
-        SelectedScans: Record "DH Scan Header";
-        ApiClient: Codeunit "DH API Client";
-        TotalToDelete: Integer;
-        DeletedCount: Integer;
-    begin
-        CurrPage.SetSelectionFilter(SelectedScans);
-        if SelectedScans.IsEmpty() then
-            Error(SelectScanErr);
-
-        TotalToDelete := SelectedScans.Count();
-        if TotalToDelete = 1 then begin
-            if not SelectedScans.FindFirst() then
-                exit;
-
-            if not Confirm(DeleteOneQst, false, SelectedScans.GetDisplayRunId()) then
-                exit;
-        end else
-            if not Confirm(DeleteManyQst, false, TotalToDelete) then
-                exit;
-
-        if SelectedScans.FindSet() then
-            repeat
-                DeleteSingleScan(SelectedScans, Setup, ApiClient);
-                DeletedCount += 1;
-            until SelectedScans.Next() = 0;
-
-        CurrPage.Update(false);
-        Message(DeleteManyMsg, DeletedCount);
-    end;
-
-    local procedure DeleteLinkedDeepRunIfNeededFor(var ScanHeader: Record "DH Scan Header")
-    var
-        DeepScanRun: Record "DH Deep Scan Run";
-    begin
-        if ScanHeader."Scan Type" <> ScanHeader."Scan Type"::Deep then
-            exit;
-
-        if ScanHeader.GetDisplayRunId() = '' then
-            exit;
-
-        DeepScanRun.SetRange("Run ID", ScanHeader.GetDisplayRunId());
-        if DeepScanRun.FindFirst() then
-            DeepScanRun.Delete(true);
     end;
 
     local procedure GetBackendDeleteIdFor(var ScanHeader: Record "DH Scan Header"): Code[50]
