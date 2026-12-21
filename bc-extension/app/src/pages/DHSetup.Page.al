@@ -1208,8 +1208,6 @@
                     Visible = IsSandboxEnvironment;
                     Image = Delete;
                     Promoted = false;
-                    PromotedCategory = Process;
-                    PromotedOnly = false;
                     AccessByPermission = Codeunit "DH Sandbox Reset Mgt." = X;
 
                     trigger OnAction()
@@ -1586,7 +1584,7 @@
         ScanCheckMgt: Codeunit "DH Scan Check Mgt.";
     begin
         IsSandboxEnvironment := EnvironmentInfo.IsSandbox();
-        ShowProductExpiry := Rec."Premium Until" <> 0DT;
+        ShowProductExpiry := DelChr(Rec."Premium Until", '<>', ' ') <> '';
         HasCompletedFreeScore := HasCompletedDataHealthScore();
         HasOneTimeAccess :=
             Rec."Premium Enabled" or
