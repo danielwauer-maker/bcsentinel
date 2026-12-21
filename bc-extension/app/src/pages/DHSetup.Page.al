@@ -1873,8 +1873,7 @@
         LastScanIssuesValue := LastRun."Issues Count";
         LastScanEstimatedImpactTxt := ImpactUnavailableLbl;
         LastScanLossStyle := 'Standard';
-        if (LowerCase(LastRun."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) and
-           AccessGuard.HasFreshCapability('issues_access')
+        if AccessGuard.HasFreshFinancialDisplayAccess(LastRun."Scan Mode")
         then begin
             LastScanEstimatedImpactTxt := GetLocalAmountText(LastRun."Estimated Loss (EUR)");
             LastScanLossStyle := GetAmountStyle(LastRun."Estimated Loss (EUR)");
