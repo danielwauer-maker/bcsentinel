@@ -126,3 +126,18 @@ def test_free_and_validation_starts_keep_confirmation_while_scheduled_paths_do_n
     assert "QueueDeepScanInternal(Setup, Enum::\"DH Scan Trigger Context\"::Manual, true, false, 'sandbox_qa')" in manager
     assert "if TriggerContext <> TriggerContext::Manual then\n            exit(true);" in manager
     assert "Confirm(ScanStartConfirmationQst, false)" in manager
+
+
+def test_legacy_scan_mode_is_resolved_before_retry_and_empty_lookup_is_denied():
+    manager = _source("codeunits/DHDeepScanMgt.Codeunit.al")
+    deep_path = manager.split("local procedure QueueDeepScanInternal", 1)[1].split(
+        "procedure QueueDataHealthScore", 1
+    )[0]
+    assert deep_path.index("RequestedScanMode := GetDeepScanMode(Setup, TriggerContext);") < deep_path.index(
+        "FindUnacceptedRun(RequestedScanMode, DeepScanRun)"
+    )
+    retry = manager.split("local procedure FindUnacceptedRun", 1)[1].split(
+        "local procedure CreateOrUpdateScanHeader", 1
+    )[0]
+    assert "if ScanMode = '' then\n            exit(false);" in retry
+    assert 'DeepScanRun.SetRange("Scan Mode", ScanMode);' in retry
