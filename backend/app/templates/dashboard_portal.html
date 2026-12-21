@@ -42,13 +42,29 @@
     <select id="tenant-select" aria-label="Available BCSentinel dashboards"></select>
     <button id="switch-button" type="button">Open selected dashboard</button>
   </section>
+  <form id="archive-form" hidden>
+    <strong>Manage scan archive / Scan-Archiv verwalten</strong>
+    <label>Technical scan ID / Technische Scan-ID <input id="archive-id" maxlength="50" required></label>
+    <label>Action / Aktion <select id="archive-operation"><option value="archive">Archive / Archivieren</option><option value="restore">Restore / Wiederherstellen</option></select></label>
+    <label>Reason / Begründung <input id="archive-reason" maxlength="250" required></label>
+    <button type="submit">Confirm / Bestätigen</button>
+  </form>
   <p id="feedback" class="error" role="alert"></p>
 </main>
 <script>
   const feedback = document.getElementById('feedback');
   const panel = document.getElementById('tenant-panel');
   const selector = document.getElementById('tenant-select');
+  let personalSession = null;
+  let memberships = [];
+  const archiveForm = document.getElementById('archive-form');
+  function updateArchiveVisibility() {
+    archiveForm.hidden = !personalSession || !memberships.some(item => item.tenant_id === selector.value && item.role === 'owner');
+  }
+  selector.addEventListener('change', updateArchiveVisibility);
   function showTenants(body) {
+    personalSession = body.session_token || null;
+    memberships = body.tenants;
     selector.replaceChildren(...body.tenants.map(item => {
       const option = document.createElement('option');
       option.value = item.tenant_id;
@@ -57,6 +73,7 @@
       return option;
     }));
     panel.hidden = false;
+    updateArchiveVisibility();
   }
   async function api(path, options = {}) {
     const response = await fetch(path, {credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, ...options});
@@ -85,6 +102,31 @@
       const tokenBody = await api('/dashboard/analytics-token', {method: 'POST', body: '{}'});
       window.location.assign(`/analytics/embed?embed_token=${encodeURIComponent(tokenBody.token)}`);
     } catch (error) { feedback.textContent = error.message; }
+  });
+  archiveForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    feedback.textContent = '';
+    const tenantId = selector.value;
+    const scanId = document.getElementById('archive-id').value.trim();
+    const archived = document.getElementById('archive-operation').value === 'archive';
+    const reason = document.getElementById('archive-reason').value.trim();
+    if (!personalSession || !scanId || !reason) return;
+    if (!window.confirm('Confirm archive change for ' + scanId + '?')) return;
+    const submit = archiveForm.querySelector('button');
+    submit.disabled = true;
+    try {
+      const switched = await api('/dashboard/tenant/switch', {
+        method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + personalSession},
+        body: JSON.stringify({tenant_id: tenantId})
+      });
+      personalSession = switched.session_token;
+      await api('/dashboard/scans/' + encodeURIComponent(scanId) + '/archive', {
+        method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + personalSession},
+        body: JSON.stringify({tenant_id: tenantId, archived, reason})
+      });
+      feedback.textContent = 'Archive updated. Synchronize the scan archive in Business Central. / Archiv aktualisiert. Bitte in Business Central synchronisieren.';
+    } catch (error) { feedback.textContent = error.message; }
+    finally { submit.disabled = false; }
   });
 </script>
 </body>
