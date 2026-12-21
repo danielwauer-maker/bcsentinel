@@ -24,8 +24,9 @@ def test_same_code_groups_and_commercial_total_keep_both(
     response = client.post('/scan/sync', headers=auth_header_factory(tenant), json=payload)
     assert response.status_code == 200, response.text
     assert len(response.json()['issues']) == 2
-    assert sorted(r['affected_count'] for r in response.json()['issues']) == [2, 3]
-    assert response.json()['commercials']['estimated_loss_eur'] == 180
+    assert all(set(r) == {'finding_id', 'code', 'severity'} for r in response.json()['issues'])
+    assert set(response.json()['commercials']) == {'total_records'}
+    assert response.json()['impact_band']['value'] == 'low'
     with SessionLocal() as db:
         scan = db.query(Scan).filter_by(scan_id=payload['scan_id']).one()
         issues = db.query(ScanIssueRecord).filter_by(scan_id=payload['scan_id']).all()

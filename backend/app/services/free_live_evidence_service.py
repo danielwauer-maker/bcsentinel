@@ -128,8 +128,12 @@ def _aggregate_findings(bound: BoundScanEvidence):
 
 
 def _impact_band(bound: BoundScanEvidence) -> dict[str, Any]:
+    return classify_free_impact([issue.estimated_impact_eur for issue in bound.issues])
+
+
+def classify_free_impact(values: list[float | None]) -> dict[str, Any]:
+    """Shared qualitative impact projection; never expose monetary values."""
     source = "scan_issues.estimated_impact_eur"
-    values = [issue.estimated_impact_eur for issue in bound.issues]
     if any(value is None or not math.isfinite(value) or value < 0 for value in values):
         return _metric(None, "ambiguous", source)
     if any(value == 0 for value in values):

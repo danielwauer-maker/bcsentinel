@@ -2,6 +2,38 @@ codeunit 53195 "DH Access Guard"
 {
     Permissions = tabledata "DH Setup" = RM;
 
+    procedure HasFreshFinancialDisplayAccess(ScanMode: Text): Boolean
+    begin
+        if not (LowerCase(ScanMode) in ['validation', 'validation_scan', 'monitoring', 'scheduled']) then
+            exit(false);
+        exit(HasFreshCapability('issues_access'));
+    end;
+
+    procedure HasFreshFreeScanAccess(): Boolean
+    begin
+        exit(HasFreshCapability('free_scan_start_access'));
+    end;
+
+    procedure HasFreshValidationScanAccess(): Boolean
+    begin
+        exit(HasFreshCapability('validation_scan_start_access'));
+    end;
+
+    procedure HasFreshMonitoringAccess(): Boolean
+    begin
+        exit(HasFreshCapability('monitoring_access'));
+    end;
+
+    procedure EnsureFreeScanAccess()
+    begin
+        EnsureCapability('free_scan_start_access', true);
+    end;
+
+    procedure EnsureValidationScanAccess()
+    begin
+        EnsureCapability('validation_scan_start_access', true);
+    end;
+
     procedure EnsureIssuesAccess()
     begin
         EnsureCapability('issues_access', true);
@@ -144,8 +176,9 @@ codeunit 53195 "DH Access Guard"
         if (Setup."Access Snapshot Expires At" - Setup."Access Server Time UTC") > 60000 then
             exit(false);
 
-        MaximumLocalAge := Setup."Access Snapshot Received At" + 60000;
-        if (CurrentDateTime() < Setup."Access Snapshot Received At") or (CurrentDateTime() > MaximumLocalAge) then
+        MaximumLocalAge := Setup."Access Snapshot Received At" +
+            (Setup."Access Snapshot Expires At" - Setup."Access Server Time UTC");
+        if (CurrentDateTime() < Setup."Access Snapshot Received At") or (CurrentDateTime() >= MaximumLocalAge) then
             exit(false);
         if LowerCase(Setup."Access Snapshot Tenant ID") <> LowerCase(Setup."Tenant ID") then
             exit(false);
@@ -177,6 +210,10 @@ codeunit 53195 "DH Access Guard"
                 exit(Setup."Can Use Monitoring");
             'subscription_active':
                 exit(Setup."Subscription Active");
+            'free_scan_start_access':
+                exit(Setup."Can Run Data Health Score" and not Setup."Free Assessment Used");
+            'validation_scan_start_access':
+                exit(Setup."Can Run Deep Scan" and (Setup."Validation Credits Available" > 0));
             'scan_start_access':
                 exit(Setup."Can Run Deep Scan" or Setup."Can Run Data Health Score");
         end;

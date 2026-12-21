@@ -202,6 +202,7 @@ codeunit 53128 "DH Deep Scan Runner"
     [TryFunction]
     local procedure TryApplySyncPostprocessing(var DeepScanRun: Record "DH Deep Scan Run"; SyncResponseText: Text)
     begin
+        ApplySyncImpactBand(DeepScanRun, SyncResponseText);
         ApplySyncCommercials(DeepScanRun, SyncResponseText);
         ApplySyncFindingImpacts(DeepScanRun, SyncResponseText);
         EnsureDashboardHeaderForDeepScan(DeepScanRun);
@@ -2581,6 +2582,33 @@ codeunit 53128 "DH Deep Scan Runner"
         ScanHeader.Modify(true);
     end;
 
+    local procedure ApplySyncImpactBand(var DeepScanRun: Record "DH Deep Scan Run"; SyncResponseText: Text)
+    var
+        Payload: JsonObject;
+        Metric: JsonObject;
+        Token: JsonToken;
+        Band: Text;
+    begin
+        Clear(DeepScanRun."Impact Band");
+        if Payload.ReadFrom(SyncResponseText) then
+            if Payload.Get('impact_band', Token) then
+                if Token.IsObject() then begin
+                    Metric := Token.AsObject();
+                    if Metric.Get('quality', Token) then
+                        if Token.IsValue() then
+                            if not Token.AsValue().IsNull() then
+                                if Token.AsValue().AsText() = 'derived' then
+                                    if Metric.Get('value', Token) then
+                                        if Token.IsValue() then
+                                            if not Token.AsValue().IsNull() then begin
+                                                Band := Token.AsValue().AsText();
+                                                if Band in ['low', 'medium', 'high', 'very_high'] then
+                                                    DeepScanRun."Impact Band" := CopyStr(Band, 1, MaxStrLen(DeepScanRun."Impact Band"));
+                                            end;
+                end;
+        DeepScanRun.Modify(true);
+    end;
+
     local procedure ApplySyncCommercials(var DeepScanRun: Record "DH Deep Scan Run"; SyncResponseText: Text)
     var
         JsonObj: JsonObject;
@@ -2600,23 +2628,33 @@ codeunit 53128 "DH Deep Scan Runner"
 
         CommercialsObj := CommercialsToken.AsObject();
 
-        if CommercialsObj.Get('estimated_loss_eur', Token) then
-            DeepScanRun."Estimated Loss (EUR)" := ReadJsonDecimal(Token);
-
-        if CommercialsObj.Get('potential_saving_eur', Token) then
-            DeepScanRun."Potential Saving (EUR)" := ReadJsonDecimal(Token);
+        // Free responses intentionally omit monetary values. Never retain local estimates.
+        if LowerCase(DeepScanRun."Scan Mode") = 'data_health_score' then begin
+            Clear(DeepScanRun."Estimated Loss (EUR)");
+            Clear(DeepScanRun."Potential Saving (EUR)");
+            Clear(DeepScanRun."Est. Premium Price");
+            Clear(DeepScanRun."ROI");
+        end;
 
         if CommercialsObj.Get('total_records', Token) then
             DeepScanRun."Total Records" := Token.AsValue().AsInteger();
 
-        if CommercialsObj.Get('premium_price_per_month', Token) then
-            DeepScanRun."Est. Premium Price" := ReadJsonDecimal(Token)
-        else
-            if CommercialsObj.Get('estimated_premium_price_monthly', Token) then
-                DeepScanRun."Est. Premium Price" := ReadJsonDecimal(Token);
+        if LowerCase(DeepScanRun."Scan Mode") <> 'data_health_score' then begin
+            if CommercialsObj.Get('estimated_loss_eur', Token) then
+                DeepScanRun."Estimated Loss (EUR)" := ReadJsonDecimal(Token);
 
-        if CommercialsObj.Get('roi_eur', Token) then
-            DeepScanRun."ROI" := ReadJsonDecimal(Token);
+            if CommercialsObj.Get('potential_saving_eur', Token) then
+                DeepScanRun."Potential Saving (EUR)" := ReadJsonDecimal(Token);
+
+            if CommercialsObj.Get('premium_price_per_month', Token) then
+                DeepScanRun."Est. Premium Price" := ReadJsonDecimal(Token)
+            else
+                if CommercialsObj.Get('estimated_premium_price_monthly', Token) then
+                    DeepScanRun."Est. Premium Price" := ReadJsonDecimal(Token);
+
+            if CommercialsObj.Get('roi_eur', Token) then
+                DeepScanRun."ROI" := ReadJsonDecimal(Token);
+        end;
 
         DeepScanRun.Modify(true);
 
@@ -2706,7 +2744,11 @@ codeunit 53128 "DH Deep Scan Runner"
             IssueObj := IssueToken.AsObject();
             CodeTxt := GetJsonText(IssueObj, 'code');
             FindingId := FindingIds.Get(i + 1);
-            Finding.ApplyBackendImpact(DeepScanRun."Entry No.", CopyStr(CodeTxt, 1, 50), FindingId,
+            if LowerCase(DeepScanRun."Scan Mode") = 'data_health_score' then
+                Finding.ApplyBackendImpact(DeepScanRun."Entry No.", CopyStr(CodeTxt, 1, 50), FindingId,
+                    CopyStr(GetJsonText(IssueObj, 'severity'), 1, 20), 0)
+            else
+                Finding.ApplyBackendImpact(DeepScanRun."Entry No.", CopyStr(CodeTxt, 1, 50), FindingId,
                 CopyStr(GetJsonText(IssueObj, 'severity'), 1, 20), ReadJsonDecimalFromObject(IssueObj, 'estimated_impact_eur'));
         end;
     end;

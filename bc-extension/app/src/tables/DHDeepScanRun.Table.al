@@ -293,6 +293,11 @@ table 53128 "DH Deep Scan Run"
             Caption = 'Start Expectation';
             DataClassification = CustomerContent;
         }
+        field(68; "Impact Band"; Text[20])
+        {
+            Caption = 'Impact Band';
+            DataClassification = CustomerContent;
+        }
     }
     keys
     {
@@ -327,6 +332,27 @@ table 53128 "DH Deep Scan Run"
         CheckExecution.SetRange("Run Entry No.", "Entry No.");
         if not CheckExecution.IsEmpty() then
             CheckExecution.DeleteAll(true);
+    end;
+
+    procedure GetImpactBandText(): Text
+    var
+        LowLbl: Label 'Low';
+        MediumLbl: Label 'Medium';
+        HighLbl: Label 'High';
+        VeryHighLbl: Label 'Very high';
+        UnavailableLbl: Label 'Not assessable';
+    begin
+        case "Impact Band" of
+            'low':
+                exit(LowLbl);
+            'medium':
+                exit(MediumLbl);
+            'high':
+                exit(HighLbl);
+            'very_high':
+                exit(VeryHighLbl);
+        end;
+        exit(UnavailableLbl);
     end;
 
     procedure GetStartExpectationText(): Text

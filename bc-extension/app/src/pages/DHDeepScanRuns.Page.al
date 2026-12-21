@@ -158,8 +158,14 @@
                     DashboardIssue: Record "DH Dashboard Issue";
                     DashboardMgt: Codeunit "DH Dashboard Mgt.";
                     AccessGuard: Codeunit "DH Access Guard";
+                    ArchiveFindingsPage: Page "DH Full Archive Findings";
                 begin
                     AccessGuard.EnsureIssuesAccess();
+                    if ShowFullReport then begin
+                        ArchiveFindingsPage.SetScanId(GetBackendDeleteIdFor(Rec));
+                        ArchiveFindingsPage.RunModal();
+                        exit;
+                    end;
                     DashboardMgt.RefreshDashboardIssueCache(Rec);
                     DashboardIssue.SetRange("Dashboard Scan Entry No.", Rec."Entry No.");
                     Page.Run(Page::"DH Dashboard Issues List", DashboardIssue);
@@ -185,6 +191,24 @@
                         Error(MonitorNotFoundErr, Rec.GetDisplayRunId());
 
                     Page.Run(Page::"DH Deep Scan Monitor", DeepScanRun);
+                end;
+            }
+
+            action(OpenFullArchiveFindings)
+            {
+                Caption = 'Full Assessment Findings';
+                ApplicationArea = All;
+                Image = ViewDetails;
+                Scope = Repeater;
+                Visible = ShowFullArchiveFindings;
+                ToolTip = 'View archived findings for the selected confirmed Full Assessment. Active product access is required.';
+
+                trigger OnAction()
+                var
+                    FindingsPage: Page "DH Full Archive Findings";
+                begin
+                    FindingsPage.SetScanId(GetBackendDeleteIdFor(Rec));
+                    FindingsPage.RunModal();
                 end;
             }
 
@@ -370,6 +394,9 @@
 
         ShowFreeReport := Variant = 'free';
         ShowFullReport := Variant = 'full';
+        ShowFullArchiveFindings := false;
+        if ShowFullReport then
+            ShowFullArchiveFindings := Links.IsFullArchiveAvailable(GetBackendDeleteIdFor(Rec));
         ShowValidationReport := Variant = 'validation';
         ShowMonitoringReport := Variant = 'monitoring';
     end;
@@ -377,6 +404,7 @@
     var
         ShowFreeReport: Boolean;
         ShowFullReport: Boolean;
+        ShowFullArchiveFindings: Boolean;
         ShowValidationReport: Boolean;
         ShowMonitoringReport: Boolean;
         EmptyStateTxt: Text[100];
@@ -584,7 +612,18 @@
     local procedure GetImpactText(): Text[50]
     var
         CurrencyMgt: Codeunit "DH Currency Mgt.";
+        DeepScanRun: Record "DH Deep Scan Run";
+        AccessGuard: Codeunit "DH Access Guard";
+        ImpactUnavailableLbl: Label 'Not available';
     begin
+        if Rec."Scan Type" = Rec."Scan Type"::Quick then
+            exit(ImpactUnavailableLbl);
+        if not FindDeepScanRun(DeepScanRun) then
+            exit(ImpactUnavailableLbl);
+        if LowerCase(DeepScanRun."Scan Mode") = 'data_health_score' then
+            exit(CopyStr(DeepScanRun.GetImpactBandText(), 1, 50));
+        if not AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode") then
+            exit(ImpactUnavailableLbl);
         exit(CurrencyMgt.FormatLocalAmount(Rec."Estimated Loss (EUR)"));
     end;
 

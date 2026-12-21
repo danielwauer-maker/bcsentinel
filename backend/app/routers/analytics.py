@@ -1628,6 +1628,9 @@ def _load_dashboard_payload_from_embed_token(
         tenant_company_id = str(tenant.bc_company_id or "").strip().strip("{}").lower()
         if token_company_id != tenant_company_id:
             raise HTTPException(status_code=403, detail="Analytics token company context is invalid.")
+        # Section-specific access must not bypass the disabled V2 dashboard.
+        if settings.ACCESS_MODEL_V2_ENABLED and capability != CAPABILITY_DASHBOARD:
+            require_capability(db, tenant, CAPABILITY_DASHBOARD)
         require_capability(db, tenant, capability)
         return _build_dashboard_payload(
             company=payload.get("company", "BCSentinel"),

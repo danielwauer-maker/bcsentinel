@@ -169,6 +169,7 @@
 
                 field("Estimated Loss"; EstimatedLossValue)
                 {
+                    Visible = ShowFinancialMetrics;
                     ApplicationArea = All;
                     Caption = 'Estimated Loss';
                     ToolTip = 'Specifies Estimated Loss.';
@@ -176,6 +177,7 @@
                 }
                 field("Potential Saving"; PotentialSavingValue)
                 {
+                    Visible = ShowFinancialMetrics;
                     ApplicationArea = All;
                     Caption = 'Potential Saving';
                     ToolTip = 'Specifies Potential Saving.';
@@ -184,6 +186,19 @@
             }*/
 
 
+
+            group(QualitativeScanResult)
+            {
+                Caption = 'Scan Result';
+                Visible = ShowQualitativeImpact;
+
+                field(QualitativeImpact; QualitativeImpactTxt)
+                {
+                    ApplicationArea = All;
+                    Caption = 'Business Impact';
+                    ToolTip = 'Specifies the qualitative impact category returned by BCSentinel.';
+                }
+            }
 
             group(ModuleProgress)
             {
@@ -396,8 +411,14 @@
                 var
                     AccessGuard: Codeunit "DH Access Guard";
                     FindingsPage: Page "DH Deep Scan Findings List";
+                    ArchiveFindingsPage: Page "DH Full Archive Findings";
                 begin
                     AccessGuard.EnsureIssuesAccess();
+                    if ShowFullReport then begin
+                        ArchiveFindingsPage.SetScanId(Rec."Run ID");
+                        ArchiveFindingsPage.RunModal();
+                        exit;
+                    end;
                     if Rec."Entry No." = 0 then
                         Error(NoDeepScanRunAvailableLbl);
 
@@ -432,6 +453,23 @@
                 trigger OnAction()
                 begin
                     OpenExecutiveReportForCurrentScan(false);
+                end;
+            }
+
+            action(OpenFullArchiveFindings)
+            {
+                Caption = 'Full Assessment Findings';
+                ApplicationArea = All;
+                Image = ViewDetails;
+                Visible = ShowFullArchiveFindings;
+                ToolTip = 'View the archived findings for the confirmed Full Assessment. Active product access is required.';
+
+                trigger OnAction()
+                var
+                    FindingsPage: Page "DH Full Archive Findings";
+                begin
+                    FindingsPage.SetScanId(Rec."Run ID");
+                    FindingsPage.RunModal();
                 end;
             }
 
@@ -585,6 +623,9 @@
         Variant := Links.GetCompletedReportVariant(Rec);
         ShowFreeReport := Variant = 'free';
         ShowFullReport := Variant = 'full';
+        ShowFullArchiveFindings := false;
+        if ShowFullReport then
+            ShowFullArchiveFindings := Links.IsFullArchiveAvailable(Rec."Run ID");
         ShowValidationReport := Variant = 'validation';
         ShowMonitoringReport := Variant = 'monitoring';
     end;
@@ -592,6 +633,7 @@
     var
         ShowFreeReport: Boolean;
         ShowFullReport: Boolean;
+        ShowFullArchiveFindings: Boolean;
         ShowValidationReport: Boolean;
         ShowMonitoringReport: Boolean;
         BackendRefreshFailures: Integer;
@@ -624,6 +666,9 @@
         ScanTypeTxt: Text[30];
         RatingTxt: Text[30];
         ScannedRecordsValue: Integer;
+        ShowFinancialMetrics: Boolean;
+        ShowQualitativeImpact: Boolean;
+        QualitativeImpactTxt: Text[50];
         EstimatedLossValue: Decimal;
         PotentialSavingValue: Decimal;
         EstimatedLossStyle: Text[30];
@@ -887,7 +932,12 @@
     end;
 
     local procedure LoadDashboardValues()
+    var
+        AccessGuard: Codeunit "DH Access Guard";
     begin
+        ShowFinancialMetrics := false;
+        ShowQualitativeImpact := false;
+        Clear(QualitativeImpactTxt);
         ScanDateTimeValue := 0DT;
         ScanTypeTxt := '';
         RatingTxt := '';
@@ -907,8 +957,15 @@
         RatingTxt := Rec.Rating;
         RatingStyle := GetRatingStyle(Rec.Rating);
         ScannedRecordsValue := Rec."Total Records";
-        EstimatedLossValue := Rec."Estimated Loss (EUR)";
-        PotentialSavingValue := Rec."Potential Saving (EUR)";
+        ShowQualitativeImpact := (LowerCase(Rec."Scan Mode") = 'data_health_score') and
+            (Rec.Status = Rec.Status::Completed);
+        if ShowQualitativeImpact then
+            QualitativeImpactTxt := CopyStr(Rec.GetImpactBandText(), 1, MaxStrLen(QualitativeImpactTxt));
+        ShowFinancialMetrics := AccessGuard.HasFreshFinancialDisplayAccess(Rec."Scan Mode");
+        if ShowFinancialMetrics then begin
+            EstimatedLossValue := Rec."Estimated Loss (EUR)";
+            PotentialSavingValue := Rec."Potential Saving (EUR)";
+        end;
 
         if EstimatedLossValue < 0 then
             EstimatedLossValue := 0;

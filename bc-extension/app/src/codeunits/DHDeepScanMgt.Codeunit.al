@@ -5,6 +5,16 @@ codeunit 53124 "DH Deep Scan Mgt."
         exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Manual, true, false, ''));
     end;
 
+    procedure QueueValidationScan(var Setup: Record "DH Setup"): Integer
+    begin
+        exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Manual, true, false, 'validation'));
+    end;
+
+    procedure QueueMonitoringScan(var Setup: Record "DH Setup"): Integer
+    begin
+        exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Manual, true, false, 'monitoring'));
+    end;
+
     procedure QueueDeepScanInBackground(var Setup: Record "DH Setup"): Integer
     begin
         exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Scheduled, false, false, ''));
@@ -54,7 +64,13 @@ codeunit 53124 "DH Deep Scan Mgt."
 
         RefreshActiveRunsFromBackend(Setup);
 
-        if FindUnacceptedRun('', DeepScanRun) then begin
+        // Resolve legacy callers before recovery so a paid scan cannot resume a Free or QA request.
+        if RequestedScanMode = '' then begin
+            ApiClient.RefreshLicenseStatus(Setup);
+            RequestedScanMode := GetDeepScanMode(Setup, TriggerContext);
+        end;
+
+        if FindUnacceptedRun(RequestedScanMode, DeepScanRun) then begin
             StartBackendScanWithRecovery(Setup, DeepScanRun, DeepScanRun."Total Modules");
             if StartInNewSession then
                 StartDeepScanSession(DeepScanRun)
@@ -66,8 +82,25 @@ codeunit 53124 "DH Deep Scan Mgt."
         end;
 
         EnsureNoActiveScan();
-        if RequestedScanMode <> 'sandbox_qa' then
-            EnsureDeepScanAllowed(Setup);
+        case RequestedScanMode of
+            'validation':
+                begin
+                    EnsureDeepScanAllowed(Setup);
+                    if Setup."Validation Credits Available" <= 0 then
+                        Error(ValidationOrMonitoringRequiredErr);
+                end;
+            'monitoring':
+                begin
+                    EnsureDeepScanAllowed(Setup);
+                    if not Setup."Can Use Monitoring" then
+                        Error(ValidationOrMonitoringRequiredErr);
+                end;
+            'sandbox_qa':
+                begin
+                end;
+            else
+                EnsureDeepScanAllowed(Setup);
+        end;
 
         EntryNo := GetNextRunEntryNo();
 
@@ -150,6 +183,9 @@ codeunit 53124 "DH Deep Scan Mgt."
         end;
 
         EnsureNoActiveScan();
+        ApiClient.RefreshLicenseStatus(Setup);
+        if not Setup."Can Run Data Health Score" or Setup."Free Assessment Used" then
+            Error(FreeScanUnavailableErr);
 
         EntryNo := GetNextRunEntryNo();
 
@@ -367,8 +403,9 @@ codeunit 53124 "DH Deep Scan Mgt."
         EmptyGuid: Guid;
     begin
         DeepScanRun.Reset();
-        if ScanMode <> '' then
-            DeepScanRun.SetRange("Scan Mode", ScanMode);
+        if ScanMode = '' then
+            exit(false);
+        DeepScanRun.SetRange("Scan Mode", ScanMode);
         DeepScanRun.SetFilter("Client Request ID", '<>%1', EmptyGuid);
         DeepScanRun.SetFilter("Start Request Status", '%1|%2', DeepScanRun."Start Request Status"::Pending, DeepScanRun."Start Request Status"::RetryRequired);
         exit(DeepScanRun.FindLast());
@@ -513,6 +550,7 @@ codeunit 53124 "DH Deep Scan Mgt."
     end;
 
     var
+        FreeScanUnavailableErr: Label 'The free Data Health Score is no longer available.';
         ConfigureApiBaseUrlErr: Label 'Configure the API Base URL first.';
         EnableScanModuleErr: Label 'Enable at least one scan module on the BCSentinel setup page.';
         RegisterTenantErr: Label 'Register the tenant first.';

@@ -23,6 +23,7 @@ from app.security.tenant import (
     require_tenant_headers,
 )
 from app.services.finding_identity_service import resolve_finding_ids
+from app.services.free_live_evidence_service import classify_free_impact
 from app.services.source_record_evidence_contract import SourceRecordEvidenceV1, validate_record_evidence_contract
 from app.services.impact_service import (
     apply_commercials_to_scan,
@@ -256,6 +257,20 @@ def _normalize_scan_type(value: str | None) -> str:
 
 def _is_free_data_health_score_scan(scan_mode: str) -> bool:
     return scan_mode == "data_health_score"
+
+def _protect_free_sync_response(response: dict, scan_mode: str) -> dict:
+    """Keep reconciliation identities, not paid commercial or descriptive data."""
+    if not _is_free_data_health_score_scan(scan_mode):
+        return response
+    response["commercials"] = {
+        "total_records": response["commercials"]["total_records"],
+    }
+    response["issues"] = [
+        {key: issue[key] for key in ("finding_id", "code", "severity") if key in issue}
+        for issue in response["issues"]
+    ]
+    return response
+
 
 
 def _normalize_enabled_modules(values: List[str]) -> str:
@@ -621,9 +636,10 @@ def sync_scan(
                 stored_issues = db.scalars(select(ScanIssueRecord).where(
                     ScanIssueRecord.scan_id == payload.scan_id,
                 ).order_by(ScanIssueRecord.id)).all()
-                return JSONResponse(content={
+                return JSONResponse(content=_protect_free_sync_response({
                     "status": "ok", "scan_id": payload.scan_id, "tenant_id": payload.tenant_id,
                     "execution_evidence_status": "partial_stored",
+                    "impact_band": classify_free_impact([issue.estimated_impact_eur for issue in stored_issues]),
                     "scan_status": jsonable_encoder(serialize_scan_status(db, locked_run)),
                     "commercials": normalize_stored_commercials(
                         total_records=existing_scan.total_records,
@@ -636,11 +652,18 @@ def sync_scan(
                                 "affected_count": issue.affected_count, "premium_only": issue.premium_only,
                                 "recommendation_preview": issue.recommendation_preview,
                                 "estimated_impact_eur": issue.estimated_impact_eur} for issue in stored_issues],
-                })
+                }, locked_run.scan_mode))
             elif locked_run.status in {"completed", "completed_with_warnings", "failed", "cancelled", "expired"}:
                 raise HTTPException(status_code=409, detail="Historical or finalized scans cannot acquire execution evidence.")
 
         normalized_scan_type = _normalize_scan_type(payload.scan_type)
+        accepted_run = db.scalar(select(ScanRunStatus).where(
+            ScanRunStatus.run_id == payload.scan_id,
+            ScanRunStatus.tenant_id == tenant.tenant_id,
+        ).with_for_update())
+        if accepted_run is not None and _is_free_data_health_score_scan(accepted_run.scan_mode):
+            if not _is_free_data_health_score_scan(normalized_scan_type):
+                raise HTTPException(status_code=409, detail="Scan mode conflicts with accepted Free scan.")
         if existing_scan is None and normalized_scan_type in {"deep", "data_health_score"}:
             legacy_request_id = str(
                 uuid5(NAMESPACE_URL, f"bcsentinel-legacy-sync:{payload.tenant_id}:{payload.scan_id}")
@@ -875,6 +898,7 @@ def sync_scan(
             ))
             db.flush()
 
+        response_scan_mode = run.scan_mode
         scan_status = serialize_scan_status(db, run)
         db.commit()
 
@@ -889,7 +913,7 @@ def sync_scan(
     )
 
     return JSONResponse(
-        content={
+        content=_protect_free_sync_response({
             "status": "ok",
             "scan_id": payload.scan_id,
             "tenant_id": payload.tenant_id,
@@ -903,8 +927,9 @@ def sync_scan(
                 potential_saving_eur=float(commercials["potential_saving_eur"]),
                 estimated_premium_price_monthly=float(commercials["estimated_premium_price_monthly"]),
             ),
+            "impact_band": classify_free_impact([issue.get("estimated_impact_eur") for issue in recalculated_issues]),
             "issues": recalculated_issues,
-        }
+        }, response_scan_mode)
     )
 
 
