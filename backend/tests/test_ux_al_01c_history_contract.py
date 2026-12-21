@@ -21,10 +21,8 @@ def test_history_administration_requires_execution_guard():
     assert "action(DeleteSelectedScan)" not in code
     assert "action(DeleteCurrentScan)" not in code
     assert "DeleteAllowed = false;" in code
-    block = code.split("action(ReconcileScanHistory)", 1)[1].split("action(", 1)[0]
-    assert 'AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;' in block
-    assert "EnsureHistoryAdministrationAccess();" in block
-    assert "Diagnostics.ExecutePermission()" in code
+    assert "action(ReconcileScanHistory)" not in code
+
 
 
 def test_findings_action_checks_selected_scan():
