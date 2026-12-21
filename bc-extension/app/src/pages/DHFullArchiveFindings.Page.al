@@ -92,12 +92,12 @@ page 53349 "DH Full Archive Findings"
         end;
     end;
 
-    local procedure RequiredText(Finding: JsonObject; Key: Text): Text
+    local procedure RequiredText(Finding: JsonObject; JsonFieldName: Text): Text
     var
         Value: JsonToken;
     begin
-        if not Finding.Get(Key, Value) then
-            Error('Full Findings field missing: %1.', Key);
+        if not Finding.Get(JsonFieldName, Value) then
+            Error('Full Findings field missing: %1.', JsonFieldName);
         exit(Value.AsValue().AsText());
     end;
 
