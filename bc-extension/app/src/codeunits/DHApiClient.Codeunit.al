@@ -944,48 +944,8 @@ codeunit 53100 "DH API Client"
     end;
 
     procedure ClearBackendScanHistoryForReset(var Setup: Record "DH Setup")
-    var
-        Client: HttpClient;
-        Content: HttpContent;
-        Headers: HttpHeaders;
-        Response: HttpResponseMessage;
-        RequestText: Text;
-        ResponseText: Text;
-        JsonRequest: JsonObject;
-        ScanIds: JsonArray;
     begin
-        EnsureSetupLoaded(Setup);
-
-        if Setup."Tenant ID" = '' then
-            exit;
-
-        if GetApiToken(Setup) = '' then
-            exit;
-
-        JsonRequest.Add('tenant_id', Setup."Tenant ID");
-        JsonRequest.Add('scan_ids', ScanIds);
-        JsonRequest.WriteTo(RequestText);
-
-        Content.WriteFrom(RequestText);
-        Content.GetHeaders(Headers);
-        Headers.Clear();
-        Headers.Add('Content-Type', 'application/json');
-
-        Headers := Client.DefaultRequestHeaders();
-        if Headers.Contains('X-Tenant-Id') then
-            Headers.Remove('X-Tenant-Id');
-        if Headers.Contains('X-Api-Token') then
-            Headers.Remove('X-Api-Token');
-        Headers.Add('X-Tenant-Id', Setup."Tenant ID");
-        Headers.Add('X-Api-Token', GetApiToken(Setup));
-
-        if not Client.Post(BuildUrl(Setup."API Base URL", '/scan/reconcile'), Content, Response) then
-            Error(BackendHistoryCleanupRequestNotSentLbl);
-
-        Response.Content.ReadAs(ResponseText);
-
-        if not Response.IsSuccessStatusCode() then
-            Error(BackendHistoryCleanupFailedLbl, Response.HttpStatusCode(), GetSafeBackendErrorText(ResponseText));
+        Error('Backend scan history cannot be deleted by a sandbox reset. Use the dedicated local sandbox reset or contact BCSentinel support.');
     end;
 
     procedure StartDeepScan(var Setup: Record "DH Setup"; var DeepScanRun: Record "DH Deep Scan Run"; TotalModules: Integer)
