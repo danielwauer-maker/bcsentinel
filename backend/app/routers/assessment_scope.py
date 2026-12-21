@@ -157,6 +157,8 @@ def report_preflight(
             "is_validation_credit_scan": validation_credit is not None,
             "missing_prerequisites": missing,
             "full_report_reason": full_reason,
+            # Readiness is scan-bound, not a reusable detail-access grant.
+            "full_report_preflight_ready": full_reason is None,
             "validation_comparison": comparison,
         }
 
