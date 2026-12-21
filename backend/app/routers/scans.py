@@ -987,14 +987,15 @@ def get_scan_archive_state(
         scans = db.scalars(select(Scan).where(
             Scan.tenant_id == tenant_id,
             Scan.bc_company_id == company_id,
-            Scan.archived_at_utc.is_not(None),
         ).order_by(Scan.scan_id)).all()
         # Metadata only; no findings, amounts, or personal actor identifiers.
         return jsonable_encoder({
             "tenant_id": tenant_id,
             "company_id": company_id,
-            "archived_scans": [
-                {"scan_id": scan.scan_id, "archived_at_utc": scan.archived_at_utc}
+            "archive_state_version": 2,
+            "scan_states": [
+                {"scan_id": scan.scan_id, "archived": scan.archived_at_utc is not None,
+                 "archived_at_utc": scan.archived_at_utc}
                 for scan in scans
             ],
         })
