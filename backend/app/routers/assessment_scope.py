@@ -181,7 +181,17 @@ def assessment_scope(
         scope = get_latest_scope(db, scan_id) or get_or_create_auto_scope(db, scan)
         # Free/Quick may consume the scope summary but never receive module-level
         # edit data. Full Assessment receives the module list for confirmation.
-        return serialize_scope(scope, include_modules=_has_full_assessment(db, tenant))
+        include_modules = _has_full_assessment(db, tenant)
+        from app.core.settings import settings
+        if include_modules and settings.ACCESS_MODEL_V2_ENABLED:
+            from app.services.report_archive_service import full_scan_blocker, require_report_company
+            include_modules = full_scan_blocker(db, tenant, scan) is None and scan.lcy_code == "EUR"
+            if include_modules:
+                try:
+                    require_report_company(tenant, scan)
+                except HTTPException:
+                    include_modules = False
+        return serialize_scope(scope, include_modules=include_modules)
 
 
 @router.post("/{scan_id}/assessment-scope/confirm")
