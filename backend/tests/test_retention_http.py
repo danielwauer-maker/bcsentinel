@@ -53,7 +53,7 @@ def test_retention_http_authorization(client, tenant_factory, scan_factory, auth
     with SessionLocal() as db:
         assert db.scalar(select(Scan.id).where(Scan.scan_id == "unprotected-http")) is not None
         assert db.scalar(select(Scan.id).where(Scan.scan_id == "protected-http")) is not None
-        assert db.scalar(select(FullReportRevision.id).where(FullReportRevision.scan_id == "protected-http")) is not None
+        assert db.scalar(select(FullReportRevision).where(FullReportRevision.scan_id == "protected-http")) is not None
     admin_path = f'/admin/tenants/{owner["tenant_id"]}/delete'
     assert client.post(admin_path, follow_redirects=False).status_code in (401, 403)
     token = base64.b64encode(b"admin-test:admin-password-for-tests-123").decode("ascii")
