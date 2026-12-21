@@ -461,7 +461,7 @@
                 Caption = 'Full Assessment Findings';
                 ApplicationArea = All;
                 Image = ViewDetails;
-                Visible = ShowFullReport;
+                Visible = ShowFullArchiveFindings;
                 ToolTip = 'View the archived findings for the confirmed Full Assessment. Active product access is required.';
 
                 trigger OnAction()
@@ -623,6 +623,9 @@
         Variant := Links.GetCompletedReportVariant(Rec);
         ShowFreeReport := Variant = 'free';
         ShowFullReport := Variant = 'full';
+        ShowFullArchiveFindings := false;
+        if ShowFullReport then
+            ShowFullArchiveFindings := Links.IsFullArchiveAvailable(Rec."Run ID");
         ShowValidationReport := Variant = 'validation';
         ShowMonitoringReport := Variant = 'monitoring';
     end;
@@ -630,6 +633,7 @@
     var
         ShowFreeReport: Boolean;
         ShowFullReport: Boolean;
+        ShowFullArchiveFindings: Boolean;
         ShowValidationReport: Boolean;
         ShowMonitoringReport: Boolean;
         BackendRefreshFailures: Integer;
