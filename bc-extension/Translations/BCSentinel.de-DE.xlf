@@ -6039,12 +6039,12 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control LastScanDuration - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 569818639 - Property 1295455071" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Specifies the estimated impact from the last scan in local currency.</source><target state="translated">Gibt die geschätzte Auswirkung des letzten Scans in lokaler Währung an.</target>
+          <source>Shows the qualitative business impact for Free scans and the modeled financial impact when authorized.</source><target state="translated">Zeigt den qualitativen Business Impact bei Free-Scans und den modellierten finanziellen Impact bei entsprechender Berechtigung.</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control LastScanEstimatedImpact - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 569818639 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Estimated Impact</source><target state="translated">Geschätzte Auswirkung</target>
+          <source>Business Impact</source><target state="translated">Business Impact</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control LastScanEstimatedImpact - Property Caption</note>
         </trans-unit>
@@ -6054,7 +6054,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control LastScanIssues - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 2777469809 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Issues</source><target state="translated">Fehler</target>
+          <source>Findings</source><target state="translated">Erkannte Auffälligkeiten</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control LastScanIssues - Property Caption</note>
         </trans-unit>
@@ -6089,7 +6089,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control LastScanStatus - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 2594017255 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Module Health Scores (Last Scan)</source><target state="translated">Modul-Health-Scores (letzter Scan)</target>
+          <source>Data Quality by Module</source><target state="translated">Datenqualität nach Modul</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control ModuleHealthScores - Property Caption</note>
         </trans-unit>
@@ -6204,7 +6204,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control SystemModuleScore - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 1721156729 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Overview and Status</source><target state="translated">Übersicht und Status</target>
+          <source>Overview</source><target state="translated">Übersicht</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control OverviewStatus - Property Caption</note>
         </trans-unit>
@@ -6224,7 +6224,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control CurrentProductPlanDisplay - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 3258346853 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Current Product Plan</source><target state="translated">Aktueller Produktplan</target>
+          <source>Active Product Access</source><target state="translated">Aktiver Produktzugriff</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control CurrentProductPlanDisplay - Property Caption</note>
         </trans-unit>
@@ -6299,7 +6299,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control RegistrationStatusDisplay - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 1599154553 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Scan Configuration</source><target state="translated">Scan-Konfiguration</target>
+          <source>Analysis Scope</source><target state="translated">Analyseumfang</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control ScanConfiguration - Property Caption</note>
         </trans-unit>
@@ -6334,7 +6334,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control ScanConfigurationStatus - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 196911055 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Scheduled Scans</source><target state="translated">Geplante Scans</target>
+          <source>Scan Scheduling</source><target state="translated">Scan-Planung</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control ScheduledScans - Property Caption</note>
         </trans-unit>
@@ -6449,7 +6449,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control Schedule Wednesday - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Control 2672875601 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Product and Access</source><target state="translated">Produkt und Zugriff</target>
+          <source>Products and Access</source><target state="translated">Produkte und Berechtigungen</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control SubscriptionStatus - Property Caption</note>
         </trans-unit>
@@ -6554,7 +6554,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Control Validation Credits Available - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 2915712139 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Administrative Actions</source><target state="translated">Administrative Aktionen</target>
+          <source>Administration</source><target state="translated">Administration</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action AdministrativeActions - Property Caption</note>
         </trans-unit>
@@ -6614,7 +6614,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action TestConnection - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 2807940096 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Scan</source><target state="translated">Scan</target>
+          <source>Scans and Reports</source><target state="translated">Scans und Reports</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action ScanMenu - Property Caption</note>
         </trans-unit>
@@ -6654,7 +6654,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action OpenLatestScanMonitor - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 2700438768 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Open Current Scan</source><target state="translated">Aktuellen Scan öffnen</target>
+          <source>Scan Details</source><target state="translated">Scan-Details</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action OpenLatestScanMonitor - Property Caption</note>
         </trans-unit>
@@ -6684,12 +6684,12 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action ViewScanHistory - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 1159487516 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Open Scan History</source><target state="translated">Scan-Historie öffnen</target>
+          <source>Scan History</source><target state="translated">Scan-Historie</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action ViewScanHistory - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 4289272758 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Scheduler</source><target state="translated">Planung</target>
+          <source>Scan Scheduling</source><target state="translated">Scan-Planung</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action SchedulerActions - Property Caption</note>
         </trans-unit>
@@ -6744,7 +6744,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action RunScheduledScanNow - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 865525844 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Settings</source><target state="translated">Einstellungen</target>
+          <source>Configuration</source><target state="translated">Konfiguration</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action SettingsActions - Property Caption</note>
         </trans-unit>
@@ -6774,7 +6774,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action StartScan - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 3559653129 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Start Free Data Health Score</source><target state="translated">Kostenlosen Data Health Score starten</target>
+          <source>Start Free Data Health Check</source><target state="translated">Kostenlosen Erstscan starten</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action StartScan - Property Caption</note>
         </trans-unit>
@@ -6789,7 +6789,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action StartScanCompleted - Property Caption</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 1495211882 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Subscription</source><target state="translated">Abonnement</target>
+          <source>Products and Access</source><target state="translated">Produkte und Berechtigungen</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action SubscriptionActions - Property Caption</note>
         </trans-unit>
@@ -6799,7 +6799,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action BuyFullAnalysis - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 1850050961 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Buy Full Analysis</source><target state="translated">Full Analysis kaufen</target>
+          <source>Buy Full Assessment</source><target state="translated">Full Assessment erwerben</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action BuyFullAnalysis - Property Caption</note>
         </trans-unit>
@@ -7680,7 +7680,7 @@
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action OpenDHExceptions - Property ToolTip</note>
         </trans-unit>
         <trans-unit id="Page 392523509 - Action 686829488 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
-          <source>DH Exceptions</source><target state="translated">DH-Ausnahmen</target>
+          <source>Data Health Exceptions</source><target state="translated">Datenqualitätsausnahmen</target>
           <note from="Developer" annotates="general" priority="2"></note>
           <note from="Xliff Generator" annotates="general" priority="3">Page DH Setup - Action OpenDHExceptions - Property Caption</note>
         </trans-unit>
