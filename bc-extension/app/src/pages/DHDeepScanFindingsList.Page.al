@@ -228,13 +228,30 @@ page 53160 "DH Deep Scan Findings List"
         exit('Standard');
     end;
 
+    local procedure HasBoundDetailAccess(): Boolean
+    var
+        AccessGuard: Codeunit "DH Access Guard";
+        DeepScanRun: Record "DH Deep Scan Run";
+        EntryNo: Integer;
+    begin
+        EntryNo := DeepScanEntryNoFilter;
+        if EntryNo = 0 then
+            if not Evaluate(EntryNo, Rec.GetFilter("Deep Scan Entry No.")) then
+                exit(false);
+        if EntryNo = 0 then
+            exit(false);
+        if not DeepScanRun.Get(EntryNo) then
+            exit(false);
+        exit(AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode"));
+    end;
+
     local procedure UpdateAccessState()
     var
         AccessGuard: Codeunit "DH Access Guard";
         FullAssessmentRequiredLbl: Label 'Detailed data-quality issues, root causes, and recommended actions are included in Full Assessment. Start a Full Assessment to unlock this information.';
         UnlockedLbl: Label 'Unlocked';
     begin
-        if AccessGuard.HasFreshFullOrMonitoringAccess() then begin
+        if HasBoundDetailAccess() then begin
             ShowPremiumDetails := true;
             ShowFreeSummary := false;
             AccessText := UnlockedLbl;
@@ -256,7 +273,7 @@ page 53160 "DH Deep Scan Findings List"
     var
         CurrencyMgt: Codeunit "DH Currency Mgt.";
     begin
-        if not ShowPremiumDetails then
+        if not ShowPremiumDetails or not HasBoundDetailAccess() then
             exit(ProtectedImpactLbl);
 
         exit(CurrencyMgt.FormatLocalAmount(Rec."Estimated Impact (EUR)"));
