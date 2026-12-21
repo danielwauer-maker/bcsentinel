@@ -255,67 +255,80 @@
                 end;
             }
 
-            action(DeleteSelectedScan)
+            group(HistoryAdministration)
             {
-                Caption = 'Delete Selected Scan(s)';
-                ToolTip = 'Deletes the selected scan history entries after confirmation.';
-                ApplicationArea = All;
-                Image = Delete;
-                Scope = Repeater;
+                Caption = 'Administration';
+                AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
 
-                trigger OnAction()
-                begin
-                    DeleteSelectedScans();
-                end;
-            }
+                action(DeleteSelectedScan)
+                {
+                    AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
+                    Caption = 'Delete Selected Scan(s)';
+                    ToolTip = 'Deletes the selected scan history entries after confirmation.';
+                    ApplicationArea = All;
+                    Image = Delete;
+                    Scope = Repeater;
 
-            action(DeleteCurrentScan)
-            {
-                Caption = 'Delete This Scan';
-                ToolTip = 'Deletes the current scan history entry after confirmation.';
-                ApplicationArea = All;
-                Image = Delete;
-                Scope = Repeater;
+                    trigger OnAction()
+                    begin
+                        EnsureHistoryAdministrationAccess();
+                        DeleteSelectedScans();
+                    end;
+                }
 
-                trigger OnAction()
-                var
-                    Setup: Record "DH Setup";
-                    ApiClient: Codeunit "DH API Client";
-                begin
-                    if Rec."Entry No." = 0 then
-                        Error(SelectScanErr);
+                action(DeleteCurrentScan)
+                {
+                    AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
+                    Caption = 'Delete This Scan';
+                    ToolTip = 'Deletes the current scan history entry after confirmation.';
+                    ApplicationArea = All;
+                    Image = Delete;
+                    Scope = Repeater;
 
-                    if not Confirm(DeleteOneQst, false, Rec.GetDisplayRunId()) then
-                        exit;
+                    trigger OnAction()
+                    var
+                        Setup: Record "DH Setup";
+                        ApiClient: Codeunit "DH API Client";
+                    begin
+                        EnsureHistoryAdministrationAccess();
+                        if Rec."Entry No." = 0 then
+                            Error(SelectScanErr);
 
-                    DeleteSingleScan(Rec, Setup, ApiClient);
-                    CurrPage.Update(false);
-                    Message(DeleteOneMsg);
-                end;
-            }
+                        if not Confirm(DeleteOneQst, false, Rec.GetDisplayRunId()) then
+                            exit;
 
-            action(ReconcileScanHistory)
-            {
-                Caption = 'Reconcile Scan History';
-                ToolTip = 'Synchronizes the Business Central scan history with the backend.';
-                ApplicationArea = All;
-                Image = RefreshLines;
+                        DeleteSingleScan(Rec, Setup, ApiClient);
+                        CurrPage.Update(false);
+                        Message(DeleteOneMsg);
+                    end;
+                }
 
-                trigger OnAction()
-                var
-                    Setup: Record "DH Setup";
-                    ApiClient: Codeunit "DH API Client";
-                begin
-                    if not Setup.Get('SETUP') then
-                        Error(SetupNotFoundErr);
+                action(ReconcileScanHistory)
+                {
+                    AccessByPermission = Codeunit "DH Findings Diagnostics Mgt." = X;
+                    Caption = 'Reconcile Scan History';
+                    ToolTip = 'Synchronizes the Business Central scan history with the backend.';
+                    ApplicationArea = All;
+                    Image = RefreshLines;
 
-                    if not Confirm(ReconcileQst, false) then
-                        exit;
+                    trigger OnAction()
+                    var
+                        Setup: Record "DH Setup";
+                        ApiClient: Codeunit "DH API Client";
+                    begin
+                        EnsureHistoryAdministrationAccess();
+                        if not Setup.Get('SETUP') then
+                            Error(SetupNotFoundErr);
 
-                    ApiClient.ReconcileScansWithBackend(Setup);
-                    Message(ReconcileMsg);
-                    CurrPage.Update(false);
-                end;
+                        if not Confirm(ReconcileQst, false) then
+                            exit;
+
+                        ApiClient.ReconcileScansWithBackend(Setup);
+                        Message(ReconcileMsg);
+                        CurrPage.Update(false);
+                    end;
+                }
+
             }
 
             action(Refresh)
@@ -434,6 +447,15 @@
             Error(MonitorNotFoundErr, Rec.GetDisplayRunId());
 
         Page.Run(Page::"DH Deep Scan Monitor", DeepScanRun);
+    end;
+
+    local procedure EnsureHistoryAdministrationAccess()
+    var
+        Diagnostics: Codeunit "DH Findings Diagnostics Mgt.";
+        AdminRequiredErr: Label 'BCSentinel administrator permissions are required for this action.';
+    begin
+        if not Diagnostics.ExecutePermission() then
+            Error(AdminRequiredErr);
     end;
 
     local procedure DeleteSingleScan(var ScanHeader: Record "DH Scan Header"; var Setup: Record "DH Setup"; var ApiClient: Codeunit "DH API Client")
