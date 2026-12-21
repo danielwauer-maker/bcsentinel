@@ -79,12 +79,34 @@
         ROITxt: Text[50];
 
     local procedure BuildStyles()
+    var
+        DeepScanRun: Record "DH Deep Scan Run";
+        AccessGuard: Codeunit "DH Access Guard";
+        ImpactUnavailableLbl: Label 'Not available';
     begin
         DataScoreStyle := GetScoreStyle(Rec."Data Score");
         RecordsStyle := 'StrongAccent';
         PremiumPriceStyle := 'Ambiguous';
+        LossStyle := 'Standard';
+        ROIStyle := 'Standard';
+        PremiumPriceStyle := 'Standard';
+        PremiumPriceTxt := ImpactUnavailableLbl;
+        EstimatedImpactTxt := ImpactUnavailableLbl;
+        ROITxt := ImpactUnavailableLbl;
+        if Rec."Scan Type" = Rec."Scan Type"::Quick then
+            exit;
+        if Rec."Run ID" = '' then
+            exit;
+        DeepScanRun.SetRange("Run ID", Rec."Run ID");
+        if not DeepScanRun.FindFirst() then
+            exit;
+        if not (LowerCase(DeepScanRun."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) then
+            exit;
+        if not AccessGuard.HasFreshCapability('issues_access') then
+            exit;
         LossStyle := 'Unfavorable';
         ROIStyle := GetROIStyle(Rec."ROI");
+        PremiumPriceStyle := 'Ambiguous';
         PremiumPriceTxt := GetLocalAmountText(Rec."Est. Premium Price");
         EstimatedImpactTxt := GetLocalAmountText(Rec."Estimated Loss (EUR)");
         ROITxt := GetLocalAmountText(Rec."ROI");
