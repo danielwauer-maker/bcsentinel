@@ -2,6 +2,13 @@ codeunit 53195 "DH Access Guard"
 {
     Permissions = tabledata "DH Setup" = RM;
 
+    procedure HasFreshFinancialDisplayAccess(ScanMode: Text): Boolean
+    begin
+        if not (LowerCase(ScanMode) in ['validation', 'validation_scan', 'monitoring', 'scheduled']) then
+            exit(false);
+        exit(HasFreshCapability('issues_access'));
+    end;
+
     procedure HasFreshFreeScanAccess(): Boolean
     begin
         exit(HasFreshCapability('free_scan_start_access'));
