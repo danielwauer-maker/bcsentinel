@@ -913,8 +913,7 @@
         RatingTxt := Rec.Rating;
         RatingStyle := GetRatingStyle(Rec.Rating);
         ScannedRecordsValue := Rec."Total Records";
-        ShowFinancialMetrics := (LowerCase(Rec."Scan Mode") in ['validation', 'validation_scan', 'monitoring', 'scheduled']) and
-            AccessGuard.HasFreshCapability('issues_access');
+        ShowFinancialMetrics := AccessGuard.HasFreshFinancialDisplayAccess(Rec."Scan Mode");
         if ShowFinancialMetrics then begin
             EstimatedLossValue := Rec."Estimated Loss (EUR)";
             PotentialSavingValue := Rec."Potential Saving (EUR)";
