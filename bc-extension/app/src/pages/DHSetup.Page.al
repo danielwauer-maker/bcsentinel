@@ -556,7 +556,7 @@
 
             group(ModuleHealthScores)
             {
-                Caption = 'Module Health Scores (Last Scan)';
+                Caption = 'Data Quality by Module';
 
                 field(ModuleScoresNotice; ModuleScoresNoticeTxt)
                 {
@@ -609,7 +609,7 @@
                 field(LastScanIssues; LastScanIssuesValue)
                 {
                     ApplicationArea = All;
-                    Caption = 'Issues';
+                    Caption = 'Findings';
                     Editable = false;
                     StyleExpr = LastScanIssuesStyle;
                     ToolTip = 'Specifies the issue count from the last scan.';
@@ -617,10 +617,10 @@
                 field(LastScanEstimatedImpact; LastScanEstimatedImpactTxt)
                 {
                     ApplicationArea = All;
-                    Caption = 'Estimated Impact';
+                    Caption = 'Business Impact';
                     Editable = false;
                     StyleExpr = LastScanLossStyle;
-                    ToolTip = 'Specifies the estimated impact from the last scan in local currency.';
+                    ToolTip = 'Shows the qualitative business impact for Free scans and the modeled financial impact when authorized.';
                 }
                 field(LastScanDuration; LastScanDurationTxt)
                 {
@@ -1909,33 +1909,60 @@
 
     local procedure UpdateModuleScoreTexts(var LastRun: Record "DH Deep Scan Run")
     begin
-        SystemModuleScoreTxt := FormatModuleScore(LastRun."System Score");
-        FinanceModuleScoreTxt := FormatModuleScore(LastRun."Finance Score");
-        SalesModuleScoreTxt := FormatModuleScore(LastRun."Sales Score");
-        PurchasingModuleScoreTxt := FormatModuleScore(LastRun."Purchasing Score");
-        InventoryModuleScoreTxt := FormatModuleScore(LastRun."Inventory Score");
-        CRMModuleScoreTxt := FormatModuleScore(LastRun."CRM Score");
-        ManufacturingModuleScoreTxt := FormatModuleScore(LastRun."Manufacturing Score");
-        ServiceModuleScoreTxt := FormatModuleScore(LastRun."Service Score");
-        JobsModuleScoreTxt := FormatModuleScore(LastRun."Jobs Score");
-        HRModuleScoreTxt := FormatModuleScore(LastRun."HR Score");
+        SystemModuleScoreTxt := FormatModuleScore(LastRun."System Score", LastRun."System Progress %", LastRun.Status = LastRun.Status::Completed);
+        FinanceModuleScoreTxt := FormatModuleScore(LastRun."Finance Score", LastRun."Finance Progress %", LastRun.Status = LastRun.Status::Completed);
+        SalesModuleScoreTxt := FormatModuleScore(LastRun."Sales Score", LastRun."Sales Progress %", LastRun.Status = LastRun.Status::Completed);
+        PurchasingModuleScoreTxt := FormatModuleScore(LastRun."Purchasing Score", LastRun."Purchasing Progress %", LastRun.Status = LastRun.Status::Completed);
+        InventoryModuleScoreTxt := FormatModuleScore(LastRun."Inventory Score", LastRun."Inventory Progress %", LastRun.Status = LastRun.Status::Completed);
+        CRMModuleScoreTxt := FormatModuleScore(LastRun."CRM Score", LastRun."CRM Progress %", LastRun.Status = LastRun.Status::Completed);
+        ManufacturingModuleScoreTxt := FormatModuleScore(LastRun."Manufacturing Score", LastRun."Manufacturing Progress %", LastRun.Status = LastRun.Status::Completed);
+        ServiceModuleScoreTxt := FormatModuleScore(LastRun."Service Score", LastRun."Service Progress %", LastRun.Status = LastRun.Status::Completed);
+        JobsModuleScoreTxt := FormatModuleScore(LastRun."Jobs Score", LastRun."Jobs Progress %", LastRun.Status = LastRun.Status::Completed);
+        HRModuleScoreTxt := FormatModuleScore(LastRun."HR Score", LastRun."HR Progress %", LastRun.Status = LastRun.Status::Completed);
 
-        SystemModuleScoreStyle := GetScoreStyle(LastRun."System Score");
-        FinanceModuleScoreStyle := GetScoreStyle(LastRun."Finance Score");
-        SalesModuleScoreStyle := GetScoreStyle(LastRun."Sales Score");
-        PurchasingModuleScoreStyle := GetScoreStyle(LastRun."Purchasing Score");
-        InventoryModuleScoreStyle := GetScoreStyle(LastRun."Inventory Score");
-        CRMModuleScoreStyle := GetScoreStyle(LastRun."CRM Score");
-        ManufacturingModuleScoreStyle := GetScoreStyle(LastRun."Manufacturing Score");
-        ServiceModuleScoreStyle := GetScoreStyle(LastRun."Service Score");
-        JobsModuleScoreStyle := GetScoreStyle(LastRun."Jobs Score");
-        HRModuleScoreStyle := GetScoreStyle(LastRun."HR Score");
+        SystemModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."System Progress %" = 100) and (LastRun."System Score" < 100) then
+            SystemModuleScoreStyle := GetScoreStyle(LastRun."System Score");
+        FinanceModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Finance Progress %" = 100) and (LastRun."Finance Score" < 100) then
+            FinanceModuleScoreStyle := GetScoreStyle(LastRun."Finance Score");
+        SalesModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Sales Progress %" = 100) and (LastRun."Sales Score" < 100) then
+            SalesModuleScoreStyle := GetScoreStyle(LastRun."Sales Score");
+        PurchasingModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Purchasing Progress %" = 100) and (LastRun."Purchasing Score" < 100) then
+            PurchasingModuleScoreStyle := GetScoreStyle(LastRun."Purchasing Score");
+        InventoryModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Inventory Progress %" = 100) and (LastRun."Inventory Score" < 100) then
+            InventoryModuleScoreStyle := GetScoreStyle(LastRun."Inventory Score");
+        CRMModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."CRM Progress %" = 100) and (LastRun."CRM Score" < 100) then
+            CRMModuleScoreStyle := GetScoreStyle(LastRun."CRM Score");
+        ManufacturingModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Manufacturing Progress %" = 100) and (LastRun."Manufacturing Score" < 100) then
+            ManufacturingModuleScoreStyle := GetScoreStyle(LastRun."Manufacturing Score");
+        ServiceModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Service Progress %" = 100) and (LastRun."Service Score" < 100) then
+            ServiceModuleScoreStyle := GetScoreStyle(LastRun."Service Score");
+        JobsModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."Jobs Progress %" = 100) and (LastRun."Jobs Score" < 100) then
+            JobsModuleScoreStyle := GetScoreStyle(LastRun."Jobs Score");
+        HRModuleScoreStyle := 'Standard';
+        if not ShowNoScanNotice and (LastRun.Status = LastRun.Status::Completed) and (LastRun."HR Progress %" = 100) and (LastRun."HR Score" < 100) then
+            HRModuleScoreStyle := GetScoreStyle(LastRun."HR Score");
     end;
 
-    local procedure FormatModuleScore(Score: Integer): Text[50]
+    local procedure FormatModuleScore(Score: Integer; Progress: Integer; ScanCompleted: Boolean): Text[50]
+    var
+        NotAssessedLbl: Label 'Not assessed';
+        UsageUnverifiedLbl: Label '100 / 100 - usage unverified';
     begin
         if ShowNoScanNotice then
             exit('-');
+        if not ScanCompleted or (Progress <> 100) then
+            exit(NotAssessedLbl);
+        if Score = 100 then
+            exit(UsageUnverifiedLbl);
 
         exit(StrSubstNo('%1 / 100', Score));
     end;
