@@ -84,6 +84,7 @@
         AccessGuard: Codeunit "DH Access Guard";
     begin
         AccessGuard.EnsureIssuesAccess();
+        EnsureBoundScanAccess();
         EnsureSortFields();
         Rec.SetCurrentKey("Scan Entry No.", "Severity Sort Order", "Affected Count Sort Value");
         Rec.Ascending(true);
@@ -162,6 +163,31 @@
         AccessGuard: Codeunit "DH Access Guard";
     begin
         AccessGuard.EnsureIssuesAccess();
+        EnsureBoundScanAccess();
+    end;
+
+    local procedure EnsureBoundScanAccess()
+    var
+        ScanHeader: Record "DH Scan Header";
+        DeepScanRun: Record "DH Deep Scan Run";
+        AccessGuard: Codeunit "DH Access Guard";
+        ScanEntryNo: Integer;
+        ScanAccessErr: Label 'Detailed issues are not available for this scan.';
+    begin
+        if not Evaluate(ScanEntryNo, Rec.GetFilter("Scan Entry No.")) then
+            Error(ScanAccessErr);
+        if not ScanHeader.Get(ScanEntryNo) then
+            Error(ScanAccessErr);
+        if ScanHeader."Scan Type" = ScanHeader."Scan Type"::Quick then
+            Error(ScanAccessErr);
+        if ScanHeader."Run ID" = '' then
+            Error(ScanAccessErr);
+        DeepScanRun.SetRange("Run ID", ScanHeader."Run ID");
+        if not DeepScanRun.FindFirst() then
+            Error(ScanAccessErr);
+        if not AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode") then
+            Error(ScanAccessErr);
+        Rec.SetRange("Scan Entry No.", ScanEntryNo);
     end;
 
     local procedure GetImpactText(): Text[50]
