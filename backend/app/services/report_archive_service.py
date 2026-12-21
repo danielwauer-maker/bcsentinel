@@ -296,7 +296,7 @@ def issue_free_link(db, tenant: Tenant, scan: Scan, viewer_url: str) -> str:
         expires_at_utc=_now() + timedelta(seconds=CODE_TTL_SECONDS),
     ))
     db.commit()
-    return f"{viewer_url}/report/live-free-v2?{urlencode({'scanId': scan.scan_id, 'companyId': company_id, 'variant': 'free', 'code': raw_code, 'lang': 'de'})}"
+    return f"{viewer_url}/free-v2/report/live-free-v2?{urlencode({'scanId': scan.scan_id, 'companyId': company_id, 'variant': 'free', 'code': raw_code, 'lang': 'de'})}"
 
 
 def issue_full_link(db, tenant: Tenant, scan: Scan, viewer_url: str) -> str:

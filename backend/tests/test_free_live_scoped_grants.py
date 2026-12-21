@@ -51,7 +51,7 @@ def test_free_one_time_grant_is_company_bound_and_has_no_paid_entitlement(tenant
         scan = db.scalar(select(Scan).where(Scan.scan_id == "RUN_FREE_VALID"))
         url = issue_free_link(db, tenant, scan, "https://reports.example")
     query = parse_qs(urlparse(url).query)
-    assert urlparse(url).path == "/report/live-free-v2"
+    assert urlparse(url).path == "/free-v2/report/live-free-v2"
     assert query["variant"] == ["free"]
     assert query["companyId"] == [COMPANY]
     assert "api_token" not in url.lower()
@@ -120,6 +120,6 @@ def test_free_link_requires_its_own_https_viewer_origin(client, tenant_factory, 
     assert issued.status_code == 200
     url = issued.json()["url"]
     assert urlparse(url).netloc == "free-viewer.example"
-    assert urlparse(url).path == "/report/live-free-v2"
+    assert urlparse(url).path == "/free-v2/report/live-free-v2"
     assert parse_qs(urlparse(url).query)["variant"] == ["free"]
     assert "existing-viewer.example" not in url
