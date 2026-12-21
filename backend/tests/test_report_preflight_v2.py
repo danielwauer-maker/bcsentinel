@@ -124,3 +124,54 @@ def test_full_findings_denies_free_access(
     response = client.get(url, headers=auth_header_factory(owner))
     assert response.status_code == 403, response.text
     assert response.json()["detail"] == "FULL_ACCESS_INACTIVE"
+
+
+def test_full_findings_archive_projection_and_integrity(
+    client, tenant_factory, scan_factory, auth_header_factory, monkeypatch,
+):
+    """Isolate archive projection; entitlement and baseline checks have separate tests."""
+    import hashlib
+    import json
+    from datetime import datetime, timezone
+    from app.core.settings import settings
+    from app.report_archive_models import ReportArchive
+    from app.services import report_archive_service
+
+    monkeypatch.setattr(settings, "ACCESS_MODEL_V2_ENABLED", True)
+    monkeypatch.setattr(report_archive_service, "has_paid_full_access", lambda db, tenant: True)
+    monkeypatch.setattr(report_archive_service, "full_scan_blocker", lambda db, tenant, scan: None)
+    owner = tenant_factory()
+    scan_id = "full-findings-archive"
+    company_id = "aaaaaaaa-2222-3333-4444-555555555555"
+    scan_factory(tenant_id=owner["tenant_id"], scan_id=scan_id)
+    url = f"/scans/{scan_id}/full-findings"
+    headers = auth_header_factory(owner)
+    from app.models import Tenant
+    with SessionLocal() as db:
+        tenant = db.query(Tenant).filter_by(tenant_id=owner["tenant_id"]).one()
+        tenant.bc_company_id = company_id
+        scan = db.query(Scan).filter_by(scan_id=scan_id).one()
+        scan.bc_company_id = company_id
+        scan.lcy_code = "EUR"
+        db.commit()
+    assert client.get(url, headers=headers).status_code == 409
+    findings = [{"code": "SYNTHETIC_TEST", "estimated_impact_eur": 72}]
+    payload = json.dumps({"tenant_id": owner["tenant_id"], "company_id": company_id,
+                          "scan_id": scan_id, "variant": "full",
+                          "report": {"all_findings": findings}})
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    with SessionLocal() as db:
+        db.add(ReportArchive(tenant_id=owner["tenant_id"], company_id=company_id,
+                             scan_id=scan_id, variant="full", contract_version="test",
+                             payload_json=payload, sha256=digest,
+                             created_at_utc=datetime.now(timezone.utc)))
+        db.commit()
+    response = client.get(url, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["findings"] == findings
+    assert response.json()["archive_sha256"] == digest
+    with SessionLocal() as db:
+        archive = db.query(ReportArchive).filter_by(scan_id=scan_id).one()
+        archive.payload_json += " "
+        db.commit()
+    assert client.get(url, headers=headers).status_code == 409
