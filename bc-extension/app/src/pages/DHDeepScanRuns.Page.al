@@ -287,6 +287,33 @@
 
             }
 
+            action(ShowArchivedScans)
+            {
+                Caption = 'Scan Archive';
+                ToolTip = 'Shows archived scans without changing their results or report access.';
+                ApplicationArea = All;
+                Image = Archive;
+                Visible = not ArchiveView;
+
+                trigger OnAction()
+                begin
+                    SetArchiveView(true);
+                end;
+            }
+            action(ShowActiveScans)
+            {
+                Caption = 'Active Scans';
+                ToolTip = 'Returns to the active scan history.';
+                ApplicationArea = All;
+                Image = List;
+                Visible = ArchiveView;
+
+                trigger OnAction()
+                begin
+                    SetArchiveView(false);
+                end;
+            }
+
             action(Refresh)
             {
                 Caption = 'Refresh';
@@ -306,8 +333,7 @@
     begin
         Rec.SetCurrentKey("Scan DateTime");
         Rec.Ascending(false);
-        EmptyStateTxt := NoScanHistoryLbl;
-        EmptyStateVisible := Rec.IsEmpty();
+        SetArchiveView(false);
     end;
 
     trigger OnAfterGetRecord()
@@ -349,6 +375,8 @@
     end;
 
     var
+        ArchiveView: Boolean;
+        NoArchivedScansLbl: Label 'No archived scans are available.';
         CanOpenSelectedReport: Boolean;
         CanOpenSelectedFindings: Boolean;
         EmptyStateTxt: Text[100];
@@ -403,6 +431,22 @@
             Error(MonitorNotFoundErr, Rec.GetDisplayRunId());
 
         Page.Run(Page::"DH Deep Scan Monitor", DeepScanRun);
+    end;
+
+    local procedure SetArchiveView(ShowArchive: Boolean)
+    begin
+        ArchiveView := ShowArchive;
+        Rec.FilterGroup(2);
+        if ArchiveView then begin
+            Rec.SetFilter("Archived At", '<>%1', 0DT);
+            EmptyStateTxt := NoArchivedScansLbl;
+        end else begin
+            Rec.SetRange("Archived At", 0DT);
+            EmptyStateTxt := NoScanHistoryLbl;
+        end;
+        Rec.FilterGroup(0);
+        EmptyStateVisible := Rec.IsEmpty();
+        CurrPage.Update(false);
     end;
 
     local procedure EnsureHistoryAdministrationAccess()
