@@ -146,6 +146,15 @@ codeunit 53303 "DH Report Link Mgt."
                 if Token.AsValue().AsText() <> 'ASSESSMENT_SCOPE_NOT_CONFIRMED' then
                     Error(GetReportReasonText(Token.AsValue().AsText()));
 
+        // Preflight is informational; the link endpoint rechecks access.
+        if Payload.Get('full_archive_available', Token) then
+            if Token.IsValue() then
+                if not Token.AsValue().IsNull() then
+                    if Token.AsValue().AsBoolean() then begin
+                        OpenArchivedFullV6(ScanId);
+                        exit;
+                    end;
+
         Clear(Response);
         Clear(Payload);
         ApiUrl := BuildUrl(Setup."API Base URL", '/scans/' + Format(ScanId) + '/assessment-scope');
