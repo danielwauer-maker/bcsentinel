@@ -18,7 +18,7 @@ def test_free_findings_are_aggregated_and_masked() -> None:
         assert 'Rec.SetRange(Category, SourceFinding.Category);' in source
         assert 'Rec.SetRange(Severity, SourceFinding.Severity);' in source
         assert 'ProtectedImpactLbl: Label \'•••• EUR\';' in source
-        assert "if not ShowPremiumDetails then\n            exit(ProtectedImpactLbl);" in source
+        assert "if not ShowPremiumDetails or not HasBoundDetailAccess() then\n            exit(ProtectedImpactLbl);" in source
 
 
 def test_free_findings_do_not_expose_check_details_or_drilldown() -> None:
@@ -41,3 +41,13 @@ def test_full_findings_keep_title_count_and_real_impact() -> None:
         assert 'field("Affected Count"; Rec."Affected Count")' in source
         assert 'CurrencyMgt.FormatLocalAmount(Rec."Estimated Impact (EUR)")' in source
         assert 'CatalogTitle := CheckCatalogMgt.ResolveTitle(Rec."Issue Code");' in source
+
+
+def test_findings_require_identified_scan_for_detail_display() -> None:
+    for path in (LIST_PAGE, PART_PAGE):
+        source = _source(path)
+        guard = source.split("local procedure HasBoundDetailAccess()", 1)[1].split("local procedure UpdateAccessState()", 1)[0]
+        assert 'if EntryNo = 0 then' in guard
+        assert 'if not DeepScanRun.Get(EntryNo) then' in guard
+        assert 'exit(AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode"));' in guard
+        assert 'if HasBoundDetailAccess() then begin' in source
