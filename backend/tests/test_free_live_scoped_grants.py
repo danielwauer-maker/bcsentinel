@@ -51,6 +51,7 @@ def test_free_one_time_grant_is_company_bound_and_has_no_paid_entitlement(tenant
         scan = db.scalar(select(Scan).where(Scan.scan_id == "RUN_FREE_VALID"))
         url = issue_free_link(db, tenant, scan, "https://reports.example")
     query = parse_qs(urlparse(url).query)
+    assert urlparse(url).path == "/report/live-free-v2"
     assert query["variant"] == ["free"]
     assert query["companyId"] == [COMPANY]
     assert "api_token" not in url.lower()
