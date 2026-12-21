@@ -48,6 +48,8 @@ page 53131 "DH Deep Scan Findings"
                     var
                         IssueDrilldownMgt: Codeunit "DH Issue Drilldown Mgt.";
                     begin
+                        if not ShowPremiumDetails or not HasBoundDetailAccess() then
+                            Error(DetailAccessRequiredErr);
                         IssueDrilldownMgt.OpenDeepScanFinding(Rec);
                     end;
                 }
@@ -78,6 +80,8 @@ page 53131 "DH Deep Scan Findings"
                     var
                         IssueDrilldownMgt: Codeunit "DH Issue Drilldown Mgt.";
                     begin
+                        if not ShowPremiumDetails or not HasBoundDetailAccess() then
+                            Error(DetailAccessRequiredErr);
                         IssueDrilldownMgt.OpenDeepScanFinding(Rec);
                     end;
                 }
@@ -122,6 +126,7 @@ page 53131 "DH Deep Scan Findings"
         ShowPremiumDetails: Boolean;
         ShowFreeSummary: Boolean;
         AccessText: Text[250];
+        DetailAccessRequiredErr: Label 'Detailed findings are not available for this scan.';
         ImpactTxt: Text[50];
         MissingDetailsTxt: Text[250];
         MissingDetailsVisible: Boolean;
@@ -289,7 +294,7 @@ page 53131 "DH Deep Scan Findings"
         CheckCatalogMgt: Codeunit "DH Check Catalog Mgt.";
     begin
         Clear(CatalogTitle);
-        if not ShowPremiumDetails then
+        if not ShowPremiumDetails or not HasBoundDetailAccess() then
             exit;
 
         CatalogTitle := CheckCatalogMgt.ResolveTitle(Rec."Issue Code");
