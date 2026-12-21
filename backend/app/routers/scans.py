@@ -23,6 +23,7 @@ from app.security.tenant import (
     require_tenant_headers,
 )
 from app.services.finding_identity_service import resolve_finding_ids
+from app.services.free_live_evidence_service import classify_free_impact
 from app.services.source_record_evidence_contract import SourceRecordEvidenceV1, validate_record_evidence_contract
 from app.services.impact_service import (
     apply_commercials_to_scan,
@@ -624,6 +625,7 @@ def sync_scan(
                 return JSONResponse(content={
                     "status": "ok", "scan_id": payload.scan_id, "tenant_id": payload.tenant_id,
                     "execution_evidence_status": "partial_stored",
+                    "impact_band": classify_free_impact([issue.estimated_impact_eur for issue in stored_issues]),
                     "scan_status": jsonable_encoder(serialize_scan_status(db, locked_run)),
                     "commercials": normalize_stored_commercials(
                         total_records=existing_scan.total_records,
@@ -903,6 +905,7 @@ def sync_scan(
                 potential_saving_eur=float(commercials["potential_saving_eur"]),
                 estimated_premium_price_monthly=float(commercials["estimated_premium_price_monthly"]),
             ),
+            "impact_band": classify_free_impact([issue.get("estimated_impact_eur") for issue in recalculated_issues]),
             "issues": recalculated_issues,
         }
     )
