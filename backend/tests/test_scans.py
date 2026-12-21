@@ -2,7 +2,7 @@ from app.db import SessionLocal
 from app.models import Scan
 
 
-def test_reconcile_keeps_requested_scans_and_preserves_other_tenants(
+def test_reconcile_preserves_all_scans_and_other_tenants(
     client,
     tenant_factory,
     auth_header_factory,
@@ -21,14 +21,15 @@ def test_reconcile_keeps_requested_scans_and_preserves_other_tenants(
     )
 
     assert response.status_code == 200
-    assert response.json()["deleted_scan_ids"] == ["scan_delete"]
+    assert response.json()["deleted_scan_ids"] == []
+    assert response.json()["backend_only_scan_count"] == 1
 
     with SessionLocal() as db:
         remaining = {row.scan_id for row in db.query(Scan).all()}
-        assert remaining == {"scan_keep", "scan_other_tenant"}
+        assert remaining == {"scan_keep", "scan_delete", "scan_other_tenant"}
 
 
-def test_reconcile_with_empty_list_deletes_only_current_tenant_scans(
+def test_reconcile_with_empty_list_preserves_all_scans(
     client,
     tenant_factory,
     auth_header_factory,
@@ -47,8 +48,9 @@ def test_reconcile_with_empty_list_deletes_only_current_tenant_scans(
     )
 
     assert response.status_code == 200
-    assert set(response.json()["deleted_scan_ids"]) == {"scan_1", "scan_2"}
+    assert response.json()["deleted_scan_ids"] == []
+    assert response.json()["backend_only_scan_count"] == 2
 
     with SessionLocal() as db:
         remaining = {row.scan_id for row in db.query(Scan).all()}
-        assert remaining == {"scan_3"}
+        assert remaining == {"scan_1", "scan_2", "scan_3"}
