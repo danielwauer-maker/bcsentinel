@@ -125,7 +125,15 @@ def test_full_and_monitoring_unlock_findings_and_free_copy_stays_limited():
     assert "'validation'" in financial_guard
     for page in ("pages/DHDeepScanRuns.Page.al", "pages/DHDeepScanMonitor.Page.al"):
         action = _al(page).split("action(OpenAllIssues)", 1)[1].split("action(", 1)[0]
-        assert "if ShowFullReport then begin" in action
+        if page.endswith("DHDeepScanRuns.Page.al"):
+            assert "AccessGuard.EnsureIssuesAccess();" in action
+            assert "Links.GetCompletedReportVariant(DeepScanRun)" in action
+            assert "AccessGuard.HasFreshFullOrMonitoringAccess()" in action
+            assert "Links.IsFullArchiveAvailable(ScanId)" in action
+            assert "FindingsPage.SetDeepScanEntryNo" in action
+            assert "'free':" not in action
+        else:
+            assert "if ShowFullReport then begin" in action
         assert "ArchiveFindingsPage.RunModal();" in action
     assert "Unlimited – Free" in setup
     assert "In development" in setup
