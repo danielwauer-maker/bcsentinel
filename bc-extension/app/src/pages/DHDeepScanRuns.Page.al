@@ -282,6 +282,27 @@
                 end;
             }
 
+            action(SynchronizeArchive)
+            {
+                Caption = 'Synchronize Scan Archive';
+                ToolTip = 'Retrieves the current archive status from BCSentinel without changing scan results.';
+                ApplicationArea = All;
+                Image = RefreshLines;
+
+                trigger OnAction()
+                var
+                    Setup: Record "DH Setup";
+                    ApiClient: Codeunit "DH API Client";
+                    ArchiveSynchronizedMsg: Label 'The scan archive has been synchronized.';
+                begin
+                    if not Setup.Get('SETUP') then
+                        Error(SetupNotFoundErr);
+                    ApiClient.SynchronizeArchiveState(Setup);
+                    SetArchiveView(ArchiveView);
+                    Message(ArchiveSynchronizedMsg);
+                end;
+            }
+
             action(Refresh)
             {
                 Caption = 'Refresh';
