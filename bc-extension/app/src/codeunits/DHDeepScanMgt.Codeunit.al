@@ -5,6 +5,16 @@ codeunit 53124 "DH Deep Scan Mgt."
         exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Manual, true, false, ''));
     end;
 
+    procedure QueueValidationScan(var Setup: Record "DH Setup"): Integer
+    begin
+        exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Manual, true, false, 'validation'));
+    end;
+
+    procedure QueueMonitoringScan(var Setup: Record "DH Setup"): Integer
+    begin
+        exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Manual, true, false, 'monitoring'));
+    end;
+
     procedure QueueDeepScanInBackground(var Setup: Record "DH Setup"): Integer
     begin
         exit(QueueDeepScanInternal(Setup, Enum::"DH Scan Trigger Context"::Scheduled, false, false, ''));
@@ -54,7 +64,7 @@ codeunit 53124 "DH Deep Scan Mgt."
 
         RefreshActiveRunsFromBackend(Setup);
 
-        if FindUnacceptedRun('', DeepScanRun) then begin
+        if FindUnacceptedRun(RequestedScanMode, DeepScanRun) then begin
             StartBackendScanWithRecovery(Setup, DeepScanRun, DeepScanRun."Total Modules");
             if StartInNewSession then
                 StartDeepScanSession(DeepScanRun)
@@ -66,8 +76,25 @@ codeunit 53124 "DH Deep Scan Mgt."
         end;
 
         EnsureNoActiveScan();
-        if RequestedScanMode <> 'sandbox_qa' then
-            EnsureDeepScanAllowed(Setup);
+        case RequestedScanMode of
+            'validation':
+                begin
+                    EnsureDeepScanAllowed(Setup);
+                    if Setup."Validation Credits Available" <= 0 then
+                        Error(ValidationOrMonitoringRequiredErr);
+                end;
+            'monitoring':
+                begin
+                    EnsureDeepScanAllowed(Setup);
+                    if not Setup."Can Use Monitoring" then
+                        Error(ValidationOrMonitoringRequiredErr);
+                end;
+            'sandbox_qa':
+                begin
+                end;
+            else
+                EnsureDeepScanAllowed(Setup);
+        end;
 
         EntryNo := GetNextRunEntryNo();
 
