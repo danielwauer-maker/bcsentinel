@@ -249,6 +249,44 @@ codeunit 53303 "DH Report Link Mgt."
         Hyperlink(Url);
     end;
 
+    procedure IsFullArchiveAvailable(ScanId: Code[50]): Boolean
+    var
+        Setup: Record "DH Setup";
+        SecretMgt: Codeunit "DH Secret Mgt.";
+        Client: HttpClient;
+        Headers: HttpHeaders;
+        Response: HttpResponseMessage;
+        Payload: JsonObject;
+        Token: JsonToken;
+        ApiToken: Text;
+        ResponseText: Text;
+    begin
+        if ScanId = '' then
+            exit(false);
+        if not Setup.Get('SETUP') then
+            exit(false);
+        ApiToken := SecretMgt.GetApiToken(Setup);
+        if (Setup."Tenant ID" = '') or (ApiToken = '') or (Setup."API Base URL" = '') then
+            exit(false);
+        Headers := Client.DefaultRequestHeaders();
+        Headers.Add('X-Tenant-Id', Setup."Tenant ID");
+        Headers.Add('X-Api-Token', ApiToken);
+        if not Client.Get(BuildUrl(Setup."API Base URL", '/scans/' + Format(ScanId) + '/report-preflight'), Response) then
+            exit(false);
+        if not Response.IsSuccessStatusCode() then
+            exit(false);
+        Response.Content.ReadAs(ResponseText);
+        if not Payload.ReadFrom(ResponseText) then
+            exit(false);
+        if not Payload.Get('full_archive_available', Token) then
+            exit(false);
+        if not Token.IsValue() then
+            exit(false);
+        if Token.AsValue().IsNull() then
+            exit(false);
+        exit(Token.AsValue().AsBoolean());
+    end;
+
     procedure LoadFullFindings(ScanId: Code[50]; var Findings: JsonArray)
     var
         Setup: Record "DH Setup";
