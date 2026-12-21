@@ -592,6 +592,8 @@
             exit(ImpactUnavailableLbl);
         if not FindDeepScanRun(DeepScanRun) then
             exit(ImpactUnavailableLbl);
+        if LowerCase(DeepScanRun."Scan Mode") = 'data_health_score' then
+            exit(CopyStr(DeepScanRun.GetImpactBandText(), 1, 50));
         if not AccessGuard.HasFreshFinancialDisplayAccess(DeepScanRun."Scan Mode") then
             exit(ImpactUnavailableLbl);
         exit(CurrencyMgt.FormatLocalAmount(Rec."Estimated Loss (EUR)"));
