@@ -98,3 +98,29 @@ def test_preflight_rejects_malformed_stored_company_guid(
     assert body["company_id"] is None
     assert "verified_company_missing" in body["missing_prerequisites"]
 
+
+
+def test_full_findings_requires_authentication_and_scan_ownership(
+    client, tenant_factory, scan_factory, auth_header_factory, monkeypatch,
+):
+    from app.core.settings import settings
+    monkeypatch.setattr(settings, "ACCESS_MODEL_V2_ENABLED", True)
+    owner = tenant_factory()
+    other = tenant_factory()
+    scan_factory(tenant_id=owner["tenant_id"], scan_id="full-findings-owner")
+    url = "/scans/full-findings-owner/full-findings"
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=auth_header_factory(other)).status_code == 403
+
+
+def test_full_findings_denies_free_access(
+    client, tenant_factory, scan_factory, auth_header_factory, monkeypatch,
+):
+    from app.core.settings import settings
+    monkeypatch.setattr(settings, "ACCESS_MODEL_V2_ENABLED", True)
+    owner = tenant_factory(plan="free", license_status="active")
+    scan_factory(tenant_id=owner["tenant_id"], scan_id="full-findings-free")
+    url = "/scans/full-findings-free/full-findings"
+    response = client.get(url, headers=auth_header_factory(owner))
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"] == "FULL_ACCESS_INACTIVE"
