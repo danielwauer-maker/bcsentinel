@@ -857,7 +857,7 @@
 
             group(SettingsActions)
             {
-                Caption = 'Settings';
+                Caption = 'Configuration';
                 Image = Setup;
 
                 action(SelectModules)
@@ -904,7 +904,7 @@
 
             group(ScanMenu)
             {
-                Caption = 'Scan';
+                Caption = 'Scans and Reports';
                 Image = Start;
 
                 action(StartScanFromMenu)
@@ -1782,12 +1782,21 @@
         DeepScanRun: Record "DH Deep Scan Run";
         AccessGuard: Codeunit "DH Access Guard";
         FindingsPage: Page "DH Deep Scan Findings List";
+        ArchiveFindingsPage: Page "DH Full Archive Findings";
+        ReportLinks: Codeunit "DH Report Link Mgt.";
     begin
         AccessGuard.EnsureIssuesAccess();
         DeepScanRun.SetCurrentKey("Requested At");
+        DeepScanRun.SetRange(Status, DeepScanRun.Status::Completed);
         DeepScanRun.Ascending(false);
         if not DeepScanRun.FindFirst() then
             Error(NoScanLbl);
+
+        if ReportLinks.GetCompletedReportVariant(DeepScanRun) = 'full' then begin
+            ArchiveFindingsPage.SetScanId(DeepScanRun."Run ID");
+            ArchiveFindingsPage.RunModal();
+            exit;
+        end;
 
         FindingsPage.SetDeepScanEntryNo(DeepScanRun."Entry No.");
         FindingsPage.Run();
