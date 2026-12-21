@@ -36,6 +36,27 @@ codeunit 53145 "DH Run ID Mgt."
             50));
     end;
 
+    procedure FormatCustomerScanId(TechnicalId: Code[50]): Text[50]
+    var
+        Counter: Integer;
+        CounterText: Text;
+    begin
+        // Existing generated IDs already contain a date and a daily sequence.
+        // Never change the technical identifier used by existing callers.
+        if (StrLen(TechnicalId) < 20) or (CopyStr(TechnicalId, 1, 4) <> 'RUN_') then
+            exit(TechnicalId);
+        if (CopyStr(TechnicalId, 13, 1) <> '_') or (CopyStr(TechnicalId, 20, 1) <> '_') then
+            exit(TechnicalId);
+        if not Evaluate(Counter, CopyStr(TechnicalId, 14, 6)) then
+            exit(TechnicalId);
+        if Counter < 1 then
+            exit(TechnicalId);
+        CounterText := Format(Counter, 0, 9);
+        while StrLen(CounterText) < 3 do
+            CounterText := '0' + CounterText;
+        exit(CopyStr(TechnicalId, 1, 13) + CounterText);
+    end;
+
     local procedure PadLeft(Value: Text; TargetLength: Integer; PadChar: Text[1]): Text
     begin
         while StrLen(Value) < TargetLength do
