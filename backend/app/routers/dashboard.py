@@ -397,3 +397,49 @@ def dashboard_analytics_token(
             bc_issue_launch_url=None,
         )
     return {"token": token, "tenant_id": tenant.tenant_id}
+
+
+class DashboardArchiveRequest(BaseModel):
+    tenant_id: str
+    archived: bool
+    reason: str
+
+
+@router.post("/dashboard/scans/{scan_id}/archive")
+def dashboard_scan_archive(
+    scan_id: str,
+    payload: DashboardArchiveRequest,
+    authorization: str | None = Header(default=None, alias="Authorization"),
+):
+    # Explicit bearer only: never authorize this mutation using ambient cookies.
+    from app.services.scan_archive_service import ScanArchiveError, set_scan_archived
+
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="personal_session_required")
+    with SessionLocal() as db:
+        user, membership, tenant = _load_session_context(
+            db, authorization=authorization, dashboard_session=None
+        )
+        membership = db.scalar(select(DashboardUserTenantMembership).where(
+            DashboardUserTenantMembership.id == membership.id
+        ).with_for_update().execution_options(populate_existing=True))
+        if (membership is None or not membership.is_active
+                or membership.role != "owner"
+                or membership.tenant_id != payload.tenant_id
+                or tenant.tenant_id != payload.tenant_id):
+            raise HTTPException(status_code=403, detail="archive_owner_required")
+        if tenant.status != "active":
+            raise HTTPException(status_code=403, detail="tenant_not_active")
+        try:
+            scan = set_scan_archived(
+                db, tenant_id=tenant.tenant_id, company_id=tenant.bc_company_id,
+                scan_id=scan_id, archived=payload.archived,
+                actor=f"dashboard-user:{user.id}", reason=payload.reason,
+            )
+        except ScanArchiveError as exc:
+            db.rollback()
+            raise HTTPException(status_code=404 if str(exc) == "scan_not_found" else 409,
+                                detail=str(exc)) from exc
+        result = {"scan_id": scan.scan_id, "archived": scan.archived_at_utc is not None}
+        db.commit()
+        return result
