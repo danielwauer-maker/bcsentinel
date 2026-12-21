@@ -50,7 +50,8 @@ def test_all_productive_al_entrypoints_use_deep_scan_manager():
 
     assert 'Codeunit "DH Scan Dispatcher"' in dashboard
     assert "QueueDataHealthScore" in setup
-    assert "QueueDeepScan(Setup)" in setup
+    assert "QueueValidationScan(Setup)" in setup
+    assert "QueueMonitoringScan(Setup)" in setup
     assert "QueueDeepScanInBackground(Setup)" in scheduler
     assert "/scan/quick" not in api_client
     assert not (AL / "codeunits" / "DHQuickScanMgt.Codeunit.al").exists()
