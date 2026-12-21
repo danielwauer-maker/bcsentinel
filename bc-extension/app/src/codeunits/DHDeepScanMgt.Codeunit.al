@@ -177,6 +177,9 @@ codeunit 53124 "DH Deep Scan Mgt."
         end;
 
         EnsureNoActiveScan();
+        ApiClient.RefreshLicenseStatus(Setup);
+        if not Setup."Can Run Data Health Score" or Setup."Free Assessment Used" then
+            Error(FreeScanUnavailableErr);
 
         EntryNo := GetNextRunEntryNo();
 
@@ -540,6 +543,7 @@ codeunit 53124 "DH Deep Scan Mgt."
     end;
 
     var
+        FreeScanUnavailableErr: Label 'The free Data Health Score is no longer available.';
         ConfigureApiBaseUrlErr: Label 'Configure the API Base URL first.';
         EnableScanModuleErr: Label 'Enable at least one scan module on the BCSentinel setup page.';
         RegisterTenantErr: Label 'Register the tenant first.';
