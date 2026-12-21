@@ -197,10 +197,15 @@ def create_v2_variant_report_link(
 
     if not settings.ACCESS_MODEL_V2_ENABLED:
         raise HTTPException(status_code=404, detail="REPORT_VARIANT_UNAVAILABLE")
-    viewer = (settings.REPORT_V6_VIEWER_BASE_URL or "").strip().rstrip("/")
+    viewer_setting = (
+        settings.REPORT_FREE_V2_VIEWER_BASE_URL if variant == "free"
+        else settings.REPORT_V6_VIEWER_BASE_URL
+    )
+    viewer = (viewer_setting or "").strip().rstrip("/")
     parsed = urlparse(viewer)
     if (parsed.scheme != "https" or not parsed.netloc or parsed.username or
-            parsed.password or parsed.query or parsed.fragment):
+            parsed.password or parsed.query or parsed.fragment or
+            (variant == "free" and parsed.path)):
         raise HTTPException(status_code=503, detail="REPORT_VIEWER_UNAVAILABLE")
     tenant_id, token = tenant_auth
     with SessionLocal() as db:

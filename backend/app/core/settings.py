@@ -49,6 +49,8 @@ class Settings(BaseSettings):
 
     # BC-native v6 report viewer origin; no second account login required.
     REPORT_V6_VIEWER_BASE_URL: str | None = None
+    # Separate origin for the independently hosted Free evidence-v2 viewer.
+    REPORT_FREE_V2_VIEWER_BASE_URL: str | None = None
     WAITLIST_ADMIN_EMAIL: str = "admin@bcsentinel.com"
 
     # === CUSTOMER IDENTITY (OIDC) ===
