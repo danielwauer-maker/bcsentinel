@@ -1012,7 +1012,7 @@ def update_scan_archive(
     payload: ScanArchiveRequest,
     tenant_auth: tuple[str, str] = Depends(require_tenant_headers),
 ):
-    from app.account_models import TenantMembership
+    from app.account_models import TenantMembership, UserIdentity
     from app.security.account_session import parse_user_tenant_session_token, verify_user_tenant_session_payload
     from app.security.tenant_session import is_session_credential, unwrap_session_credential
     from app.services.scan_archive_service import ScanArchiveError, set_scan_archived
@@ -1032,6 +1032,9 @@ def update_scan_archive(
         if (membership is None or membership.tenant_id != tenant_id
                 or membership.role != "ADMIN"
                 or not verify_user_tenant_session_payload(principal, membership)):
+            raise HTTPException(status_code=403, detail="tenant_admin_session_required")
+        user = db.get(UserIdentity, membership.user_identity_id)
+        if user is None or user.status != "active":
             raise HTTPException(status_code=403, detail="tenant_admin_session_required")
         try:
             scan = set_scan_archived(
