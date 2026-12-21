@@ -744,7 +744,7 @@
         {
             action(StartScan)
             {
-                Caption = 'Start Free Data Health Score';
+                Caption = 'Start Free Data Health Check';
                 ToolTip = 'Starts the free BCSentinel Data Health Score and opens the scan monitor.';
                 Image = Start;
                 ApplicationArea = All;
@@ -890,7 +890,7 @@
 
                 action(OpenDHExceptions)
                 {
-                    Caption = 'DH Exceptions';
+                    Caption = 'Data Health Exceptions';
                     ToolTip = 'Opens the central list of active and inactive Data Health exceptions.';
                     Image = View;
                     ApplicationArea = All;
@@ -952,7 +952,7 @@
 
                 action(OpenLatestScanMonitor)
                 {
-                    Caption = 'Open Current Scan';
+                    Caption = 'Scan Details';
                     ToolTip = 'Opens the scan monitor for the latest deep scan.';
                     Image = ViewDetails;
                     ApplicationArea = All;
@@ -966,7 +966,7 @@
 
                 action(ViewScanHistory)
                 {
-                    Caption = 'Open Scan History';
+                    Caption = 'Scan History';
                     ToolTip = 'Opens the BCSentinel scan history.';
                     Image = List;
                     ApplicationArea = All;
@@ -1578,13 +1578,13 @@
         CanRegisterTenant := Rec.IsRegistrationReady();
         ShowRegisterTenant := not Rec.Registered;
         ShowRegistrationPreparation := not Rec.Registered;
-        ShowOpenLatestFindings := Rec.Registered;
+        ShowOpenLatestFindings := Rec.Registered and Rec."Can View Issue Details";
         CanResetRegistration :=
             Rec.Registered or
             (Rec."Tenant ID" <> '') or
             (Rec."Registration Date" <> 0DT) or
             HasStoredApiToken();
-        CanStartFreeDataHealthScore := (Rec."Tenant ID" <> '') and not HasCompletedFreeScore;
+        CanStartFreeDataHealthScore := Rec.Registered and (Rec."Tenant ID" <> '') and not HasCompletedFreeScore and Rec."Can Run Data Health Score" and not Rec."Free Assessment Used";
         ShowStartFreeDataHealthScore := not HasCompletedFreeScore;
         ShowFreeDataHealthScoreCompleted := HasCompletedFreeScore;
         CanStartValidationCheck :=
