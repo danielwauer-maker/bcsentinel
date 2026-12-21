@@ -258,6 +258,20 @@ def _normalize_scan_type(value: str | None) -> str:
 def _is_free_data_health_score_scan(scan_mode: str) -> bool:
     return scan_mode == "data_health_score"
 
+def _protect_free_sync_response(response: dict, scan_mode: str) -> dict:
+    """Keep reconciliation identities, not paid commercial or descriptive data."""
+    if not _is_free_data_health_score_scan(scan_mode):
+        return response
+    response["commercials"] = {
+        "total_records": response["commercials"]["total_records"],
+    }
+    response["issues"] = [
+        {key: issue[key] for key in ("finding_id", "code", "severity") if key in issue}
+        for issue in response["issues"]
+    ]
+    return response
+
+
 
 def _normalize_enabled_modules(values: List[str]) -> str:
     canonical_order = [
@@ -622,7 +636,7 @@ def sync_scan(
                 stored_issues = db.scalars(select(ScanIssueRecord).where(
                     ScanIssueRecord.scan_id == payload.scan_id,
                 ).order_by(ScanIssueRecord.id)).all()
-                return JSONResponse(content={
+                return JSONResponse(content=_protect_free_sync_response({
                     "status": "ok", "scan_id": payload.scan_id, "tenant_id": payload.tenant_id,
                     "execution_evidence_status": "partial_stored",
                     "impact_band": classify_free_impact([issue.estimated_impact_eur for issue in stored_issues]),
@@ -638,7 +652,7 @@ def sync_scan(
                                 "affected_count": issue.affected_count, "premium_only": issue.premium_only,
                                 "recommendation_preview": issue.recommendation_preview,
                                 "estimated_impact_eur": issue.estimated_impact_eur} for issue in stored_issues],
-                })
+                }, locked_run.scan_mode))
             elif locked_run.status in {"completed", "completed_with_warnings", "failed", "cancelled", "expired"}:
                 raise HTTPException(status_code=409, detail="Historical or finalized scans cannot acquire execution evidence.")
 
@@ -891,7 +905,7 @@ def sync_scan(
     )
 
     return JSONResponse(
-        content={
+        content=_protect_free_sync_response({
             "status": "ok",
             "scan_id": payload.scan_id,
             "tenant_id": payload.tenant_id,
@@ -907,7 +921,7 @@ def sync_scan(
             ),
             "impact_band": classify_free_impact([issue.get("estimated_impact_eur") for issue in recalculated_issues]),
             "issues": recalculated_issues,
-        }
+        }, normalized_scan_type)
     )
 
 
