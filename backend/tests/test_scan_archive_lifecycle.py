@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from app.db import SessionLocal
-from app.models import AdminAuditEvent, Scan, ScanRunStatus
+from app.models import AdminAuditEvent, Scan, ScanRunStatus, Tenant
 from app.services.scan_archive_service import ScanArchiveError, set_scan_archived
 
 COMPANY = "11111111-2222-3333-4444-555555555555"
@@ -69,3 +69,17 @@ def test_dashboard_archive_requires_explicit_personal_session(client):
     response = client.post("/dashboard/scans/unknown/archive",
                            json={"tenant_id": "unknown", "archived": True, "reason": "test"})
     assert response.status_code == 401
+
+
+def test_archive_state_rejects_other_tenant_credentials(client, tenant_factory, scan_factory):
+    tenant_id = seed(tenant_factory, scan_factory)
+    with SessionLocal() as db:
+        tenant = db.query(Tenant).filter_by(tenant_id=tenant_id).one()
+        tenant.bc_company_id = COMPANY
+        db.commit()
+    # Use the fixture's original API credential, not a stored hash.
+    # The second tenant is used to verify path/header binding separately.
+    other = tenant_factory(plan="free", license_status="active")
+    response = client.get(f"/scan/{tenant_id}/archive-state",
+                          headers={"X-Tenant-Id": other["tenant_id"], "X-Api-Token": other["api_token"]})
+    assert response.status_code in {401, 403}
