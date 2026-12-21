@@ -755,7 +755,7 @@
 
                 trigger OnAction()
                 begin
-                    StartAvailableScan();
+                    StartAvailableScan('data_health_score');
                 end;
             }
 
@@ -913,13 +913,13 @@
                     Image = Start;
                     ApplicationArea = All;
                     Enabled = CanStartValidationCheck;
-                    Visible = ShowStartValidationCheck and not Rec."Monitoring Active";
+                    Visible = ShowStartValidationCheck and (Rec."Validation Credits Available" > 0);
                     Promoted = true;
                     PromotedCategory = Process;
 
                     trigger OnAction()
                     begin
-                        StartAvailableScan();
+                        StartAvailableScan('validation');
                     end;
                 }
 
@@ -1011,14 +1011,14 @@
                     ToolTip = 'Starts an available Monitoring scan and opens the scan monitor.';
                     Image = Start;
                     ApplicationArea = All;
-                    Enabled = CanStartValidationCheck;
+                    Enabled = CanStartMonitoringScan;
                     Visible = ShowStartValidationCheck and Rec."Monitoring Active";
                     Promoted = true;
                     PromotedCategory = Process;
 
                     trigger OnAction()
                     begin
-                        StartAvailableScan();
+                        StartAvailableScan('monitoring');
                     end;
                 }
 
@@ -1319,6 +1319,8 @@
         CanResetRegistration: Boolean;
         CanStartFreeDataHealthScore: Boolean;
         CanStartValidationCheck: Boolean;
+        CanStartMonitoringScan: Boolean;
+        UnsupportedScanModeErr: Label 'The requested scan mode is not supported.';
         CanStartSandboxQAScan: Boolean;
         ShowStartFreeDataHealthScore: Boolean;
         ShowFreeDataHealthScoreCompleted: Boolean;
@@ -1585,7 +1587,8 @@
         ShowFreeDataHealthScoreCompleted := HasCompletedFreeScore;
         CanStartValidationCheck :=
             (Rec."Tenant ID" <> '') and HasCompletedFreeScore and
-            (Rec."Monitoring Active" or (Rec."Validation Credits Available" > 0));
+            (Rec."Validation Credits Available" > 0);
+        CanStartMonitoringScan := (Rec."Tenant ID" <> '') and HasCompletedFreeScore and Rec."Monitoring Active";
         ShowStartValidationCheck := HasCompletedFreeScore;
         ShowSandboxQAScan := Rec."Sandbox QA Scan Available";
         CanStartSandboxQAScan := (Rec."Tenant ID" <> '') and Rec."Sandbox QA Scan Available";
@@ -2034,7 +2037,7 @@
         exit(DeepScanRun.FindFirst());
     end;
 
-    local procedure StartAvailableScan()
+    local procedure StartAvailableScan(ScanMode: Text)
     var
         Setup: Record "DH Setup";
         DeepScanRun: Record "DH Deep Scan Run";
@@ -2044,7 +2047,7 @@
         EnsureSetupExists();
         Setup := Rec;
 
-        if ShowStartFreeDataHealthScore and CanStartFreeDataHealthScore then begin
+        if ScanMode = 'data_health_score' then begin
             EntryNo := DeepScanMgt.QueueDataHealthScore(Setup);
             if EntryNo = 0 then
                 exit;
@@ -2053,7 +2056,14 @@
             Rec."Can Run Data Health Score" := false;
             Rec.Modify(true);
         end else begin
-            EntryNo := DeepScanMgt.QueueDeepScan(Setup);
+            case ScanMode of
+                'validation':
+                    EntryNo := DeepScanMgt.QueueValidationScan(Setup);
+                'monitoring':
+                    EntryNo := DeepScanMgt.QueueMonitoringScan(Setup);
+                else
+                    Error(UnsupportedScanModeErr);
+            end;
             if EntryNo = 0 then
                 exit;
         end;
