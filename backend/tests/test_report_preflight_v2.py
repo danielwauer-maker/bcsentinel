@@ -16,6 +16,8 @@ def test_report_preflight_returns_missing_evidence_without_creating_scope(
     assert response.status_code == 200, response.text
     info = response.json()
     assert info["preflight_only"] is True
+    assert info["full_report_preflight_ready"] is False
+    assert info["full_report_reason"] is not None
     assert info["scope_state"] == "missing"
     assert info["confirmed_scope_version"] is None
     assert info["company_bound"] is False
@@ -52,6 +54,8 @@ def test_v2_preflight_requires_original_completed_free_scan(
     assert response.status_code == 200, response.text
     info = response.json()
     assert info["original_free_scan"] is False
+    assert info["full_report_preflight_ready"] is False
+    assert info["full_report_reason"] is not None
     assert "original_completed_free_scan_missing" in info["missing_prerequisites"]
 
 
@@ -89,6 +93,8 @@ def test_preflight_rejects_malformed_stored_company_guid(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["company_bound"] is False
+    assert body["full_report_preflight_ready"] is False
+    assert body["full_report_reason"] is not None
     assert body["company_id"] is None
     assert "verified_company_missing" in body["missing_prerequisites"]
 
