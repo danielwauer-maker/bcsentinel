@@ -583,12 +583,12 @@
             {
                 Caption = 'Last Scan';
 
-                field(LastScanRunId; LastScanRunIdTxt)
+                field(LastScanRunId; LastScanCustomerIdTxt)
                 {
                     ApplicationArea = All;
                     Caption = 'Last Scan ID';
                     Editable = false;
-                    Visible = false;
+                    Visible = true;
                     ToolTip = 'Specifies the last scan ID.';
                 }
                 field(LastScanDate; LastScanDateValue)
@@ -1368,6 +1368,7 @@
         ModuleScoresNoticeTxt: Text[100];
         LastScheduledScanResultTxt: Text[100];
         LastScanRunIdTxt: Text[50];
+        LastScanCustomerIdTxt: Text[50];
         LastScanDateValue: DateTime;
         LastScanScoreTxt: Text[30];
         LastScanIssuesValue: Integer;
@@ -1879,6 +1880,7 @@
     begin
         Clear(LastRun);
         LastScanRunIdTxt := '';
+        LastScanCustomerIdTxt := '';
         LastScanDateValue := 0DT;
         LastScanScoreTxt := '';
         LastScanIssuesValue := 0;
@@ -1901,6 +1903,7 @@
         ShowNoScanNotice := false;
         ModuleScoresNoticeTxt := '';
         LastScanRunIdTxt := LastRun."Run ID";
+        LastScanCustomerIdTxt := LastRun.GetCustomerScanId();
         LastScanDateValue := LastRun."Requested At";
         if LastRun.Status = LastRun.Status::Completed then begin
             LastScanScoreTxt := StrSubstNo('%1 / 100', LastRun."Deep Score");
