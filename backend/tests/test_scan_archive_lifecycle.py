@@ -112,3 +112,18 @@ def test_archive_state_returns_explicit_active_and_archived_values(client, tenan
     assert row["archived"] is True
     assert row["archived_at_utc"] is not None
     assert set(row) == {"scan_id", "archived", "archived_at_utc"}
+
+
+def test_machine_credential_cannot_archive_or_restore(client, tenant_factory, scan_factory):
+    tenant = tenant_factory(plan="free", license_status="active")
+    tenant_id = tenant["tenant_id"]
+    scan_factory(tenant_id=tenant_id, scan_id=SCAN_ID)
+    headers = {"X-Tenant-Id": tenant_id, "X-Api-Token": tenant["api_token"]}
+    for archived in (True, False):
+        response = client.post(f"/scan/{tenant_id}/{SCAN_ID}/archive",
+                               headers=headers, json={"archived": archived, "reason": "test"})
+        assert response.status_code == 403, response.text
+        assert response.json()["detail"] == "tenant_admin_session_required"
+    with SessionLocal() as db:
+        assert db.query(Scan).filter_by(scan_id=SCAN_ID).one().archived_at_utc is None
+        assert db.query(AdminAuditEvent).filter_by(target_id=SCAN_ID, action="scan_archived").count() == 0
